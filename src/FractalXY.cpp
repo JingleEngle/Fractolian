@@ -529,13 +529,7 @@ void ScopePainter::draw(const DrawArgs& a) {
 }
 
 void exportTones(F* m) {
-    // Offer the bank name as the file name, reduced to portable characters.
-    std::string file;
-    for(char c:m->bankTitleText())if(std::isalnum(static_cast<unsigned char>(c))||c==' '||c=='-'||c=='_')file+=c;
-    while(!file.empty()&&file.back()==' ')file.pop_back();
-    if(file.empty()||file[0]==' ')file="Fractolian-tones";
-    file+=".json";
-    char* path=osdialog_file(OSDIALOG_SAVE,nullptr,file.c_str(),nullptr);if(!path)return;
+    char* path=osdialog_file(OSDIALOG_SAVE,nullptr,"Fractolian-tones.json",nullptr);if(!path)return;
     json_t* root=m->dataToJson();int result=json_dump_file(root,path,JSON_INDENT(2)|JSON_ENSURE_ASCII);json_decref(root);std::free(path);
     if(result)osdialog_message(OSDIALOG_WARNING,OSDIALOG_OK,"Could not write the tone file. Choose a writable folder.");
 }
@@ -549,9 +543,7 @@ void importTones(F* m) {
     bool ok=m->queueImport(root);json_decref(root);
     if(!ok)osdialog_message(OSDIALOG_WARNING,OSDIALOG_OK,"This file is not a supported Fractolian tone library, contains invalid data, or another import is pending.");
 }
-// Bank and tone names. index<0 names the whole 16-tone bank, otherwise one
-// tone slot. Names are saved with the patch, Rack presets and tone files.
-std::string nameOf(F* m,int index) {return index<0?m->bankTitleText():m->bankName(index);}
+// Preset names are saved with the patch, Rack presets and tone files.
 struct NameField : ui::TextField {
     F* module=nullptr;int index=0;bool focus=false;
     void step() override {
@@ -562,7 +554,7 @@ struct NameField : ui::TextField {
     void onChange(const event::Change& e) override {
         TextField::onChange(e);
         if(!module)return;
-        if(index<0)module->setBankTitle(text);else module->setBankName(index,text);
+        module->setBankName(index,text);
     }
     void onSelectKey(const event::SelectKey& e) override {
         if(e.action==GLFW_PRESS && (e.key==GLFW_KEY_ENTER || e.key==GLFW_KEY_KP_ENTER)) {
@@ -573,46 +565,20 @@ struct NameField : ui::TextField {
     }
 };
 NameField* addNameField(ui::Menu* menu,F* m,int index,bool focus) {
-    menu->addChild(createMenuLabel(index<0?std::string("Bank name"):string::f("Tone %02d name",index+1)));
+    menu->addChild(createMenuLabel(string::f("Name of preset %02d",index+1)));
     auto* field=new NameField;field->module=m;field->index=index;field->focus=focus;
-    field->box.size=Vec(250,25);field->text=nameOf(m,index);field->placeholder="Enter a name";
+    field->box.size=Vec(250,25);field->text=m->bankName(index);field->placeholder="Enter a name";
     menu->addChild(field);return field;
 }
 std::string toneLabel(F* m,int index) {
     const std::string name=m->bankName(index);
     return string::f("%02d · ",index+1)+(name.empty()?(m->memories.occupied[index].load()?"Saved tone":"Empty"):name);
 }
-// Click-to-rename box on the faceplate for the bank or the selected tone.
-struct NameBox : widget::OpaqueWidget {
-    F* module=nullptr;bool bank=false;
-    std::string cached;bool placeholder=true;int ticks=0;
-    NameBox(){box.size=mm2px(Vec(fractal::panel::NAME_BOX_W,fractal::panel::NAME_BOX_H));cached="";}
-    int index() {return bank?-1:module->selectedSlot();}
-    void step() override {
-        if(!module){cached=bank?"Untitled bank":"01 · Empty";}
-        else if((ticks++&3)==0) {
-            const std::string name=nameOf(module,index());
-            placeholder=name.empty();
-            cached=bank?(placeholder?"Untitled bank":name):toneLabel(module,index());
-        }
-        OpaqueWidget::step();
-    }
-    void draw(const DrawArgs& a) override {
-        auto* vg=a.vg;boxFrame(vg,box.size.x,box.size.y);
-        nvgSave(vg);nvgIntersectScissor(vg,3,1,box.size.x-6,box.size.y-2);
-        textAt(vg,1.4,box.size.y/px(2),cached,10,placeholder?muted():ink(),NVG_ALIGN_LEFT);
-        nvgRestore(vg);Widget::draw(a);
-    }
-    void onButton(const event::Button& e) override {
-        if(module&&e.button==GLFW_MOUSE_BUTTON_LEFT&&e.action==GLFW_PRESS) {
-            addNameField(createMenu(),module,index(),true);e.consume(this);return;
-        }
-        OpaqueWidget::onButton(e);
-    }
-};
-void addBankOptions(ui::Menu* menu,F* m) {
+void addBankOptions(ui::Menu* menu,F* m,bool rename=true) {
+    // Rename the selected preset right where it is picked.
+    if(rename){addNameField(menu,m,m->selectedSlot(),false);menu->addChild(new MenuSeparator);}
     for(int i=0;i<16;++i) {
-        menu->addChild(createCheckMenuItem(toneLabel(m,i),"",[m,i]{return m->selectedSlot()==i;},[m,i]{float old=m->params[F::SLOT_PARAM].getValue();m->getParamQuantity(F::SLOT_PARAM)->setValue(i);recordParam(m,F::SLOT_PARAM,old,"select tone slot");}));
+        menu->addChild(createCheckMenuItem(toneLabel(m,i),"",[m,i]{return m->selectedSlot()==i;},[m,i]{float old=m->params[F::SLOT_PARAM].getValue();m->getParamQuantity(F::SLOT_PARAM)->setValue(i);recordParam(m,F::SLOT_PARAM,old,"select preset");}));
     }
     menu->addChild(new MenuSeparator);
     menu->addChild(createMenuItem("Export all tones…","",[m]{exportTones(m);}));
@@ -658,10 +624,7 @@ struct Face : widget::Widget {
             textAt(vg,x+6,legendY(c),i==6?"1V/OCT":"CV",9.5f,ink());
         }
         for(int i=2;i<4;++i)textAt(vg,controlX(cell(i))+SLEW_DX,mainY(cell(i))+SLEW_LABEL_DY,"SLEW",7.7f,muted());
-        textAt(vg,NAMES_LEFT+NAMES_W*.5,titleY(6),"NAMES",11.3f,ink());
-        textAt(vg,NAMES_LEFT+2.2,nameRowY(0),"BANK",9.5f,muted(),NVG_ALIGN_LEFT);
-        textAt(vg,NAMES_LEFT+2.2,nameRowY(1),"TONE",9.5f,muted(),NVG_ALIGN_LEFT);
-        textAt(vg,2,122,"TONE",9.5f,muted(),NVG_ALIGN_LEFT);
+        textAt(vg,2,122,"BANK",9.5f,muted(),NVG_ALIGN_LEFT);
         int channels=module?module->liveChannels.load():1;
         textAt(vg,111,122,string::f("%d ch",channels),9.2f,muted());
         textAt(vg,137,122,"OUT",9.2f,nvgRGB(7,27,37));
@@ -702,11 +665,7 @@ struct FractalXYWidget : ModuleWidget {
             addParam(createParamCentered<SlewDial>(mm2px(Vec(fractal::panel::controlX(c)+fractal::panel::SLEW_DX,
                 fractal::panel::mainY(c)+fractal::panel::SLEW_DY)),m,slew[1]));
         }
-        for(int row=0;row<2;++row) {
-            auto* name=new NameBox;name->module=m;name->bank=row==0;
-            name->box.pos=mm2px(Vec(fractal::panel::NAME_BOX_X,fractal::panel::nameRowY(row)-fractal::panel::NAME_BOX_H*.5));
-            addChild(name);
-        }
+
         addParam(createParam<BankPicker>(mm2px(Vec(12,118.5)),m,F::SLOT_PARAM));
         auto* store=createParam<TextSwitch>(mm2px(Vec(52.5,118.5)),m,F::STORE_PARAM);store->momentary=true;store->label="STORE";store->box.size=mm2px(Vec(16,7));addParam(store);
         auto* recall=createParam<TextSwitch>(mm2px(Vec(70,118.5)),m,F::RECALL_PARAM);recall->momentary=true;recall->label="RECALL";recall->box.size=mm2px(Vec(18,7));addParam(recall);
@@ -727,10 +686,10 @@ struct FractalXYWidget : ModuleWidget {
         auto* m=dynamic_cast<F*>(module);if(!m)return;
         menu->addChild(new MenuSeparator);menu->addChild(createMenuLabel("Fractolian · complete tone memory"));
         int index=m->selectedSlot();
-        addNameField(menu,m,-1,false);addNameField(menu,m,index,false);
-        menu->addChild(createMenuItem("Store current tone in selected slot","",[m,index]{m->uiStore.store(index);}));
-        menu->addChild(createMenuItem("Recall selected tone","",[m,index]{m->uiRecall.store(index);},!m->memories.occupied[index].load()));
-        menu->addChild(createSubmenuItem("Select tone slot…","",[m](Menu* sub){addBankOptions(sub,m);}));
+        addNameField(menu,m,index,false);
+        menu->addChild(createMenuItem("Store current tone in selected preset","",[m,index]{m->uiStore.store(index);}));
+        menu->addChild(createMenuItem("Recall selected preset","",[m,index]{m->uiRecall.store(index);},!m->memories.occupied[index].load()));
+        menu->addChild(createSubmenuItem("Select preset…","",[m](Menu* sub){addBankOptions(sub,m,false);}));
         menu->addChild(createMenuItem("Export all tones…","",[m]{exportTones(m);}));
         menu->addChild(createMenuItem("Import tone file…","",[m]{importTones(m);}));
         menu->addChild(new MenuSeparator);

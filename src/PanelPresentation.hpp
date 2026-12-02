@@ -15,16 +15,20 @@ constexpr double READOUT_W = 20.6;
 constexpr double READOUT_H = 5.2;
 // Panel controls, in readout order: X, Y, Zoom, Position, Roughness,
 // Smoothing, Tune, Octave, Glide, Level, Position slew, Zoom slew.
-// Ten of them own a full cell in the 6 x 2 grid. Level sits bottom right,
-// above the output. The two slews are small knobs beside the Zoom and
-// Position knobs and have no cell (-1). The two cells left of Level hold
-// the bank and tone name boxes.
+// Ten of them own a cell: six across the top row and four wider cells
+// across the bottom row, with Level bottom right above the output. The two
+// slews are small knobs beside the Zoom and Position knobs, with no cell (-1).
+constexpr int TOP_CELLS = 6;
+constexpr int BOTTOM_CELLS = 4;
 inline int cell(int control) {
-    const int cells[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 11, -1, -1};
+    const int cells[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1, -1};
     return control >= 0 && control < CONTROL_COUNT ? cells[control] : -1;
 }
-// The geometry helpers below take a cell index, 0..11.
-inline double controlX(int index) { return 2 + CELL_W * ((index % 6) + .5); }
+// The geometry helpers below take a cell index, 0..9.
+inline double controlX(int index) {
+    return index < TOP_CELLS ? 2 + CELL_W * (index + .5)
+        : 2 + (WIDTH_MM - 4) / BOTTOM_CELLS * (index - TOP_CELLS + .5);
+}
 inline double titleY(int index) { return index < 6 ? 57.3 : 88.3; }
 inline double mainY(int index) { return index < 6 ? 64 : 95; }
 inline double readoutY(int index) { return index < 6 ? 71.8 : 102.8; }
@@ -33,12 +37,6 @@ inline double legendY(int index) { return index < 6 ? 77.1 : 108.1; }
 constexpr double SLEW_DX = 8.7;      // slew knob centre, right of its big knob
 constexpr double SLEW_DY = -.5;
 constexpr double SLEW_LABEL_DY = 3.5;
-constexpr double NAMES_LEFT = 2 + CELL_W * 3;   // two-cell name area
-constexpr double NAMES_W = CELL_W * 2;
-constexpr double NAME_BOX_X = NAMES_LEFT + 11.2;
-constexpr double NAME_BOX_W = NAMES_W - 13.4;
-constexpr double NAME_BOX_H = 6.4;
-inline double nameRowY(int row) { return row ? 106.2 : 96.2; }
 inline double seedLeft(int corner) { return 58 + corner * 20.56; }
 inline double seedX(int corner) { return seedLeft(corner) + 10; }
 inline int algorithmIndex(double value) {

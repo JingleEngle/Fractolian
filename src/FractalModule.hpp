@@ -117,8 +117,7 @@ struct FractalXY : Module {
     std::atomic<int> liveChannels{1},forcedChannels{0};
     std::atomic<int> uiStore{-1},uiRecall{-1},noticeCode{0};
     std::atomic<unsigned> uiRandomize{0};
-    std::array<std::string,16> names; // one per tone slot
-    std::string bankTitle;            // the whole 16-tone bank
+    std::array<std::string,16> names;
     std::mutex namesMutex,importMutex; // UI/serialization only
     struct Import {
         Tone current;
@@ -447,11 +446,6 @@ struct FractalXY : Module {
         for(char& c:name)if(c=='\n'||c=='\r'||c=='\t')c=' ';
         return name;
     }
-    std::string bankTitleText() { std::lock_guard<std::mutex> lock(namesMutex);return bankTitle; }
-    void setBankTitle(const std::string& name) {
-        std::string clean=cleanName(name);
-        std::lock_guard<std::mutex> lock(namesMutex);bankTitle=clean;
-    }
     std::string bankName(int i) { std::lock_guard<std::mutex> lock(namesMutex);return i>=0&&i<16?names[i]:""; }
     void setBankName(int i,std::string name) {
         if(i<0||i>=16)return;
@@ -508,7 +502,6 @@ struct FractalXY : Module {
         json_object_set_new(root,"current",toneToJson(pending&&incoming.hasCurrent?incoming.current:currentTone()));
         json_object_set_new(root,"channels",json_integer(pending?incoming.channels:forcedChannels.load()));
         std::lock_guard<std::mutex> nameLock(namesMutex);
-        json_object_set_new(root,"name",json_string(bankTitle.c_str()));
         for(int i=0;i<16;++i) {
             Tone t;bool valid;
             if(pending) {valid=incoming.valid[i];t=incoming.sets[i];}
@@ -561,7 +554,7 @@ struct FractalXY : Module {
         if(!json_is_object(root))return false;
         auto* f=json_object_get(root,"format");if(!json_is_string(f))return false;
         std::string format=json_string_value(f);
-        Import parsed;std::array<std::string,16> parsedNames;std::string parsedTitle;
+        Import parsed;std::array<std::string,16> parsedNames;
         if(format=="jingleengle-fractal-zoom-tone"||format=="jingleengle-fractal-tone") {
             if(!browserTone(root,parsed.current))return false;parsed.hasCurrent=true;
             // A single-tone import preserves the 16 existing bank slots.
@@ -571,15 +564,11 @@ struct FractalXY : Module {
                 parsedNames[i]=bankName(i);
             }
             parsed.channels=forcedChannels.load();
-            parsedTitle=bankTitleText();
         }else {
             auto* version=json_object_get(root,"version");if(!json_is_integer(version))return false;
             if(!((format=="jingleengle-fractal-xy-tones"&&json_integer_value(version)==2)||
                  (format=="jingleengle-fractal-xy-seeds"&&json_integer_value(version)==1)))return false;
             auto* banks=json_object_get(root,"banks");if(!json_is_array(banks)||json_array_size(banks)!=16)return false;
-            // Optional: files written before bank naming have no title.
-            auto* title=json_object_get(root,"name");if(title&&!json_is_string(title))return false;
-            if(title)parsedTitle=json_string_value(title);
             auto* current=json_object_get(root,"current");if(current) {if(!toneFromJson(current,parsed.current))return false;parsed.hasCurrent=true;}
             auto* ch=json_object_get(root,"channels");if(ch) {
                 if(!json_is_integer(ch)||json_integer_value(ch)<0||json_integer_value(ch)>16)return false;
@@ -594,7 +583,6 @@ struct FractalXY : Module {
         }
         std::lock_guard<std::mutex> lock(importMutex);if(importReady.load())return false;
         incoming=parsed;for(int i=0;i<16;++i)setBankName(i,parsedNames[i]);
-        setBankTitle(parsedTitle);
         importReady.store(true,std::memory_order_release);return true;
     }
     void dataFromJson(json_t* root) override { queueImport(root); }
