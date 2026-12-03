@@ -304,9 +304,9 @@ struct FractalXY : Module {
         t.x=fractal::safe(raw[0],0,1,.5);t.y=fractal::safe(raw[1],0,1,.5);
         t.smoothing=fractal::safe(raw[2],0,1,.25);
         if(reset||raw[3]!=before[3]||raw[12]!=before[12])t.frequency=std::min(lastSampleRate*.42,
-            261.6255653005986*std::exp2(fractal::safe(raw[3],-16,16,-.25)));
+            261.6255653005986*fractal::fastmath::exp2(fractal::safe(raw[3],-16,16,-.25)));
         if(reset||raw[4]!=before[4])t.glideMs=fractal::glideSeconds(raw[4])*1000;
-        if(reset||raw[5]!=before[5])t.volume=std::pow(10.,(-60+57*fractal::safe(raw[5],0,1,42./57))/20);
+        if(reset||raw[5]!=before[5])t.volume=fractal::fastmath::exp10((-60+57*fractal::safe(raw[5],0,1,42./57))/20);
         bool zoom=raw[11]>=.5;t.logZoom=zoom?fractal::safe(raw[6],0,6,0):0;
         t.position=zoom?fractal::safe(raw[7],0,1,.5):.5;
         t.mode=static_cast<fractal::live::PositionMode>(int(std::round(fractal::safe(raw[13],0,2,1))));
