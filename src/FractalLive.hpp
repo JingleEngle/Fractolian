@@ -559,7 +559,7 @@ class Voice {
 
     double guide_=.5,follow_=.5,bendStep_=0,pitchStep_=0,bendRatio_=0,playHz_=220;
     double gestureSpeed_=0,gestureScale_=1,gestureLimit_=1e30,shapeLimit_=1e30;
-    const double gestureUnit_=-std::expm1(-1./24);
+    double gestureUnit_=-std::expm1(-1./24);
     double incrementHz_=std::numeric_limits<double>::quiet_NaN(),increment_=0;
     // True once a pass over the shape/motion smoothers left every one of
     // them bit-for-bit unchanged. Until a target changes, further passes

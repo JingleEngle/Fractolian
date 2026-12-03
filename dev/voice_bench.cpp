@@ -10,6 +10,7 @@
 // the two files. Environment: RATE (48000), VOICES (3), SECS (4),
 // STEPSEC (.37, period of the stepped scenarios), SCEN (run one scenario).
 #include "FractalLive.hpp"
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -34,7 +35,7 @@ static bool same(const live::Settings& a, const live::Settings& b) {
 int main(int argc, char** argv) {
     const char* dump = argc > 1 ? argv[1] : nullptr;
     const double sr = getenv("RATE") ? atof(getenv("RATE")) : 48000;
-    const int voicesN = getenv("VOICES") ? atoi(getenv("VOICES")) : 3;
+    const int voicesN = std::min(16, std::max(1, getenv("VOICES") ? atoi(getenv("VOICES")) : 3));
     live::Bank banks[2];
     const uint32_t seeds[2][4] = {{4372907, 9395679, 4, 15107226}, {197703, 50293, 87631, 310733}};
     const int algos[2][4] = {{6, 3, 8, 5}, {3, 4, 8, 9}};
