@@ -465,7 +465,7 @@ void ScopePainter::draw(const DrawArgs& a) {
 
 void exportTones(F* m) {
     char* path=osdialog_file(OSDIALOG_SAVE,nullptr,"Fractolian-tones.json",nullptr);if(!path)return;
-    json_t* root=m->dataToJson();int result=json_dump_file(root,path,JSON_INDENT(2)|JSON_ENSURE_ASCII);json_decref(root);std::free(path);
+    json_t* root=m->dataToJson();json_object_del(root,"engine");int result=json_dump_file(root,path,JSON_INDENT(2)|JSON_ENSURE_ASCII);json_decref(root);std::free(path);
     if(result)osdialog_message(OSDIALOG_WARNING,OSDIALOG_OK,"Could not write the tone file. Choose a writable folder.");
 }
 void importTones(F* m) {
@@ -536,6 +536,23 @@ struct Face : widget::Widget {
         Widget::draw(a);
     }
 };
+// Quality against CPU. These are saved with the patch, not with tones.
+void addEngineOptions(Menu* menu,F* m) {
+    const bool full=m->engineOversampling.load()>=fractal::live::OVERSAMPLE&&!m->engineGlide.load();
+    menu->addChild(createSubmenuItem("Engine quality",full?"Full":"Lower CPU",[m](Menu* sub){
+        sub->addChild(createMenuLabel("Oversampling"));
+        sub->addChild(createCheckMenuItem("2x","best",[m]{return m->engineOversampling.load()>=fractal::live::OVERSAMPLE;},
+            [m]{m->engineOversampling.store(fractal::live::OVERSAMPLE);}));
+        sub->addChild(createCheckMenuItem("Off","about 40% less CPU",[m]{return m->engineOversampling.load()<fractal::live::OVERSAMPLE;},
+            [m]{m->engineOversampling.store(1);}));
+        sub->addChild(new MenuSeparator);
+        sub->addChild(createMenuLabel("Moving controls"));
+        sub->addChild(createCheckMenuItem("Follow on every sample","best",[m]{return !m->engineGlide.load();},
+            [m]{m->engineGlide.store(0);}));
+        sub->addChild(createCheckMenuItem("Glide between updates","20 to 40% less CPU while zoom or position move",[m]{return m->engineGlide.load()!=0;},
+            [m]{m->engineGlide.store(1);}));
+    }));
+}
 struct FractalXYWidget : ModuleWidget {
     ScopePair* scopes=nullptr;
     explicit FractalXYWidget(F* m) {
@@ -599,6 +616,7 @@ struct FractalXYWidget : ModuleWidget {
             sub->addChild(createCheckMenuItem("Automatic from connected poly CV","",[m]{return m->forcedChannels.load()==0;},[m]{m->forcedChannels.store(0);}));
             for(int n=1;n<=16;++n)sub->addChild(createCheckMenuItem(std::to_string(n)+(n==1?" voice":" voices"),"",[m,n]{return m->forcedChannels.load()==n;},[m,n]{m->forcedChannels.store(n);}));
         }));
+        addEngineOptions(menu,m);
         menu->addChild(createMenuLabel("Output scope follows channel 1, including CV and filters."));
         menu->addChild(createMenuLabel("Click a readout for exact entry; Shift-drag for fine control."));
         menu->addChild(createMenuLabel("Roughness and source seeds are shared across voices."));

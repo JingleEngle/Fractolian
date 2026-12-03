@@ -9,6 +9,8 @@
 // To check that a change keeps the sound, dump before and after and compare
 // the two files. Environment: RATE (48000), VOICES (3), SECS (4),
 // STEPSEC (.37, period of the stepped scenarios), SCEN (run one scenario).
+// Engine options: OVERSAMPLE (2, or 1 for none) and GLIDE (0, or 1 to update
+// moving controls every few samples and glide in between).
 #include "FractalLive.hpp"
 #include <algorithm>
 #include <chrono>
@@ -68,7 +70,11 @@ int main(int argc, char** argv) {
         if (only >= 0 && scenIndex != only) continue;
         std::array<live::Voice, 16> voices;
         SharedFrame shared;
-        for (int v = 0; v < voicesN; ++v) voices[v].setSampleRate(sr);
+        for (int v = 0; v < voicesN; ++v) {
+            voices[v].setSampleRate(sr);
+            if (getenv("OVERSAMPLE")) voices[v].setOversampling(atoi(getenv("OVERSAMPLE")));
+            if (getenv("GLIDE")) voices[v].setControlGlide(atoi(getenv("GLIDE")) != 0);
+        }
         std::vector<float> buffer;
         buffer.reserve(size_t(frames) * voicesN);
         std::vector<live::Settings> plan(size_t(frames) * voicesN);

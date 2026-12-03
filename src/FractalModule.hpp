@@ -117,6 +117,10 @@ struct FractalXY : Module {
     std::atomic<int> liveChannels{1},forcedChannels{0};
     std::atomic<int> uiStore{-1},uiRecall{-1},noticeCode{0};
     std::atomic<unsigned> uiRandomize{0};
+    // Engine quality, chosen from the right-click menu and saved with the
+    // patch. The audio thread applies a change at the top of process().
+    std::atomic<int> engineOversampling{fractal::live::OVERSAMPLE},engineGlide{0};
+    int appliedOversampling=fractal::live::OVERSAMPLE,appliedGlide=0;
     std::array<std::string,16> names;
     std::mutex namesMutex,importMutex; // UI/serialization only
     struct Import {
@@ -323,6 +327,12 @@ struct FractalXY : Module {
             for(auto& v:voices)v.setSampleRate(lastSampleRate);
             telemetryRemaining=1;
         }
+        const int oversampling=engineOversampling.load(std::memory_order_relaxed);
+        const int glide=engineGlide.load(std::memory_order_relaxed);
+        if(oversampling!=appliedOversampling||glide!=appliedGlide) {
+            appliedOversampling=oversampling;appliedGlide=glide;
+            for(auto& v:voices) {v.setOversampling(oversampling);v.setControlGlide(glide!=0);}
+        }
         if(importReady.load(std::memory_order_acquire)) {
             for(int i=0;i<16;++i) {
                 saveTone(i,incoming.sets[i],incoming.valid[i]);
@@ -475,6 +485,22 @@ struct FractalXY : Module {
         }
         t.hasControls=true;return true;
     }
+    // Engine quality belongs to the patch and to module presets. Tone files
+    // do not carry it: how much CPU to spend is the listener's choice.
+    json_t* engineToJson() {
+        json_t* engine=json_object();
+        json_object_set_new(engine,"oversampling",json_integer(engineOversampling.load()));
+        json_object_set_new(engine,"controlGlide",json_boolean(engineGlide.load()!=0));
+        return engine;
+    }
+    void engineFromJson(json_t* engine) {
+        if(!json_is_object(engine))return;
+        auto* oversampling=json_object_get(engine,"oversampling");
+        if(json_is_integer(oversampling))
+            engineOversampling.store(json_integer_value(oversampling)>=fractal::live::OVERSAMPLE?fractal::live::OVERSAMPLE:1);
+        auto* glide=json_object_get(engine,"controlGlide");
+        if(json_is_boolean(glide))engineGlide.store(json_is_true(glide)?1:0);
+    }
     json_t* dataToJson() override {
         std::lock_guard<std::mutex> lock(importMutex);
         bool pending=importReady.load(std::memory_order_acquire);
@@ -483,6 +509,7 @@ struct FractalXY : Module {
         json_object_set_new(root,"version",json_integer(2));
         json_object_set_new(root,"current",toneToJson(pending&&incoming.hasCurrent?incoming.current:currentTone()));
         json_object_set_new(root,"channels",json_integer(pending?incoming.channels:forcedChannels.load()));
+        json_object_set_new(root,"engine",engineToJson());
         std::lock_guard<std::mutex> nameLock(namesMutex);
         for(int i=0;i<16;++i) {
             Tone t;bool valid;
@@ -567,7 +594,10 @@ struct FractalXY : Module {
         incoming=parsed;for(int i=0;i<16;++i)setBankName(i,parsedNames[i]);
         importReady.store(true,std::memory_order_release);return true;
     }
-    void dataFromJson(json_t* root) override { queueImport(root); }
+    void dataFromJson(json_t* root) override {
+        engineFromJson(json_object_get(root,"engine"));
+        queueImport(root);
+    }
 };
 
 inline std::string SeedQuantity::getDisplayValueString() {
