@@ -21,7 +21,7 @@ const int attenuators[]={F::X_ATT,F::Y_ATT,F::ZOOM_ATT,F::POSITION_ATT,F::ROUGH_
     F::TUNE_ATT,F::OCTAVE_ATT,F::GLIDE_ATT,F::LEVEL_ATT,F::POSITION_SLEW_ATT,F::ZOOM_SLEW_ATT};
 const int inputs[]={F::X_INPUT,F::Y_INPUT,F::ZOOM_INPUT,F::POSITION_INPUT,F::ROUGH_INPUT,F::SMOOTH_INPUT,
     F::PITCH_INPUT,F::OCTAVE_INPUT,F::GLIDE_INPUT,F::LEVEL_INPUT,F::POSITION_SLEW_INPUT,F::ZOOM_SLEW_INPUT};
-const char* labels[]={"MORPH X","MORPH Y","ZOOM","POSITION","ROUGHNESS","SMOOTHING",
+const char* labels[]={"X","Y","ZOOM","POSITION","ROUGHNESS","SMOOTHING",
     "TUNE","OCTAVE","GLIDE","LEVEL","POS SLEW","ZOOM SLEW"};
 
 enum class Typeface { Label, Number };
@@ -134,8 +134,9 @@ struct Dial : app::Knob {
     }
 };
 void DialPainter::draw(const DrawArgs& a) {owner->paint(a);Widget::draw(a);}
+// The paired MORPH X and Y knobs are a size down from the main knobs.
+struct MorphDial : Dial {MorphDial(){box.size=mm2px(Vec(8,8));}};
 struct FineDial : Dial {FineDial(){small=true;box.size=mm2px(Vec(6,6));}};
-struct SlewDial : Dial {SlewDial(){small=true;box.size=mm2px(Vec(5,5));}};
 // PortWidget retains native cable interaction and context menus.
 struct Jack : app::PortWidget {
     Jack(){box.size=mm2px(Vec(6,6));}
@@ -619,10 +620,11 @@ struct Face : widget::Widget {
         for(int i=0;i<12;++i) {
             const int c=cell(i);if(c<0)continue;
             float x=controlX(c);
-            textAt(vg,x,titleY(c),labels[i],11.3f,ink());
-            textAt(vg,x-6,legendY(c),attText[i],10.3f,muted(),NVG_ALIGN_CENTER,Typeface::Number);
-            textAt(vg,x+6,legendY(c),i==6?"1V/OCT":"CV",9.5f,ink());
+            textAt(vg,x,titleY(c),labels[i],11.3f,i<2?controlColor(i):ink());
+            textAt(vg,x-MOD_DX,legendY(c),attText[i],10.3f,muted(),NVG_ALIGN_CENTER,Typeface::Number);
+            textAt(vg,x+MOD_DX,legendY(c),i==6?"1V/OCT":"CV",9.5f,ink());
         }
+        textAt(vg,MORPH_X,titleY(0),"MORPH",11.3f,ink());
         for(int i=2;i<4;++i)textAt(vg,controlX(cell(i))+SLEW_DX,mainY(cell(i))+SLEW_LABEL_DY,"SLEW",7.7f,muted());
         textAt(vg,2,122,"BANK",9.5f,muted(),NVG_ALIGN_LEFT);
         int channels=module?module->liveChannels.load():1;
@@ -652,17 +654,19 @@ struct FractalXYWidget : ModuleWidget {
         for(int i=0;i<12;++i) {
             const int c=fractal::panel::cell(i);if(c<0)continue;
             float x=fractal::panel::controlX(c),y=fractal::panel::modulationY(c);
-            auto* knob=createParamCentered<Dial>(mm2px(Vec(x,fractal::panel::mainY(c))),m,controls[i]);knob->color=controlColor(i);addParam(knob);
+            const Vec at=mm2px(Vec(x,fractal::panel::mainY(c)));
+            Dial* knob=i<2?static_cast<Dial*>(createParamCentered<MorphDial>(at,m,controls[i])):createParamCentered<Dial>(at,m,controls[i]);
+            knob->color=controlColor(i);addParam(knob);
             auto* value=createParamCentered<ValueReadout>(mm2px(Vec(x,fractal::panel::readoutY(c))),m,controls[i]);value->control=i;value->color=controlColor(i);addParam(value);
-            addParam(createParamCentered<FineDial>(mm2px(Vec(x-6,y)),m,attenuators[i]));
-            addInput(createInputCentered<Jack>(mm2px(Vec(x+6,y)),m,inputs[i]));
+            addParam(createParamCentered<FineDial>(mm2px(Vec(x-fractal::panel::MOD_DX,y)),m,attenuators[i]));
+            addInput(createInputCentered<Jack>(mm2px(Vec(x+fractal::panel::MOD_DX,y)),m,inputs[i]));
         }
         // Slew times are small knobs beside the Zoom and Position knobs. Their
         // CV inputs and attenuverters keep their IDs but have no panel controls.
         const int slews[][2]={{2,F::ZOOM_SLEW_PARAM},{3,F::POSITION_SLEW_PARAM}};
         for(const auto& slew:slews) {
             const int c=fractal::panel::cell(slew[0]);
-            addParam(createParamCentered<SlewDial>(mm2px(Vec(fractal::panel::controlX(c)+fractal::panel::SLEW_DX,
+            addParam(createParamCentered<FineDial>(mm2px(Vec(fractal::panel::controlX(c)+fractal::panel::SLEW_DX,
                 fractal::panel::mainY(c)+fractal::panel::SLEW_DY)),m,slew[1]));
         }
 

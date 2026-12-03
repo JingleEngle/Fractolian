@@ -10,33 +10,36 @@ namespace fractal { namespace panel {
 constexpr double WIDTH_MM = 142.24;
 constexpr double HEIGHT_MM = 128.5;
 constexpr int CONTROL_COUNT = 12;
-constexpr double CELL_W = (WIDTH_MM - 4) / 6;
-constexpr double READOUT_W = 20.6;
+constexpr int COLUMNS = 5;
+constexpr double CELL_W = (WIDTH_MM - 4) / COLUMNS;
+constexpr double READOUT_W = 24;
 constexpr double READOUT_H = 5.2;
 // Panel controls, in readout order: X, Y, Zoom, Position, Roughness,
 // Smoothing, Tune, Octave, Glide, Level, Position slew, Zoom slew.
-// Ten of them own a cell: six across the top row and four wider cells
-// across the bottom row, with Level bottom right above the output. The two
-// slews are small knobs beside the Zoom and Position knobs, with no cell (-1).
-constexpr int TOP_CELLS = 6;
-constexpr int BOTTOM_CELLS = 4;
+// Ten of them sit in two rows of five, with Level bottom right above the
+// output. Morph X and Y share one double-width MORPH section, pulled in
+// towards its centre. The two slews are small knobs beside the Zoom and
+// Position knobs, with no cell (-1).
+constexpr double MORPH_X = 2 + CELL_W;   // centre of the MORPH section
+constexpr double MORPH_DX = 12.6;        // X and Y knobs either side of it
+constexpr double MOD_DX = 7;             // attenuverter left, CV jack right
 inline int cell(int control) {
     const int cells[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1, -1};
     return control >= 0 && control < CONTROL_COUNT ? cells[control] : -1;
 }
 // The geometry helpers below take a cell index, 0..9.
 inline double controlX(int index) {
-    return index < TOP_CELLS ? 2 + CELL_W * (index + .5)
-        : 2 + (WIDTH_MM - 4) / BOTTOM_CELLS * (index - TOP_CELLS + .5);
+    if (index < 2) return MORPH_X + (index ? MORPH_DX : -MORPH_DX);
+    return 2 + CELL_W * ((index % COLUMNS) + .5);
 }
-inline double titleY(int index) { return index < 6 ? 57.3 : 88.3; }
-inline double mainY(int index) { return index < 6 ? 64 : 95; }
-inline double readoutY(int index) { return index < 6 ? 71.8 : 102.8; }
-inline double modulationY(int index) { return index < 6 ? 81.9 : 112.9; }
-inline double legendY(int index) { return index < 6 ? 77.1 : 108.1; }
-constexpr double SLEW_DX = 8.7;      // slew knob centre, right of its big knob
+inline double titleY(int index) { return index < COLUMNS ? 57.3 : 88.3; }
+inline double mainY(int index) { return index < COLUMNS ? 64 : 95; }
+inline double readoutY(int index) { return index < COLUMNS ? 71.8 : 102.8; }
+inline double modulationY(int index) { return index < COLUMNS ? 81.9 : 112.9; }
+inline double legendY(int index) { return index < COLUMNS ? 77.1 : 108.1; }
+constexpr double SLEW_DX = 9.6;      // slew knob centre, right of its big knob
 constexpr double SLEW_DY = -.5;
-constexpr double SLEW_LABEL_DY = 3.5;
+constexpr double SLEW_LABEL_DY = 3.7;
 inline double seedLeft(int corner) { return 58 + corner * 20.56; }
 inline double seedX(int corner) { return seedLeft(corner) + 10; }
 inline int algorithmIndex(double value) {
