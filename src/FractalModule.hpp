@@ -113,7 +113,7 @@ struct FractalXY : Module {
     uint64_t processedVoiceSamples=0;
     double bankMix=1,lastSampleRate=0;
     bool outputWasConnected=false;
-    std::atomic<float> liveX{.5f},liveY{.5f},liveRough{.68f},liveHz{220},liveGlideMs{20},livePosition{.5f},liveLogZoom{0};
+    std::atomic<float> liveX{.5f},liveY{.5f},liveRough{.68f},liveHz{261.6255653f},liveGlideMs{20},livePosition{.5f},liveLogZoom{0};
     std::atomic<int> liveChannels{1},forcedChannels{0};
     std::atomic<int> uiStore{-1},uiRecall{-1},noticeCode{0};
     std::atomic<unsigned> uiRandomize{0};
@@ -134,9 +134,10 @@ struct FractalXY : Module {
         configParam<ExactQuantity>(Y_PARAM,0,1,.5,"Morph Y (top to bottom)");
         configParam<ExactQuantity>(ROUGH_PARAM,0,1,.68,"Source roughness (shared by all voices)");
         configParam<ExactQuantity>(SMOOTH_PARAM,0,1,.25,"Smoothing","%",0,100);
-        configParam<TuneQuantity>(TUNE_PARAM,-12,12,9,"Tune relative to C"," st");
+        // TUNE and OCTAVE default to C4 (0 V = C4), which is also knob-centre.
+        configParam<TuneQuantity>(TUNE_PARAM,-12,12,0,"Tune relative to C"," st");
         getParamQuantity(TUNE_PARAM)->description="Panel shows live channel-1 frequency. Right-click entry is semitones relative to C.";
-        configParam(OCTAVE_PARAM,0,8,3,"Octave")->snapEnabled=true;
+        configParam(OCTAVE_PARAM,0,8,4,"Octave")->snapEnabled=true;
         configParam<GlideQuantity>(GLIDE_PARAM,0,1,fractal::glideNormalized(.02),"Pitch glide time constant"," ms");
         configParam<LevelQuantity>(LEVEL_PARAM,0,1,42.f/57.f,"Output level"," dB");
         configParam<ZoomQuantity>(ZOOM_PARAM,0,6,0,"Zoom","x");
@@ -161,16 +162,16 @@ struct FractalXY : Module {
             lastSeedProxy[i]=static_cast<float>(requested.family.seeds[i]);
             auto* q=configParam<SeedQuantity>(SEED_A+i,1,static_cast<float>(MAX_EXACT_SEED),lastSeedProxy[i],std::string("Seed ")+char('A'+i));
             q->snapEnabled=true;
-            q->description="Exact integer 1 to 2147483647. Text entry and JSON preserve every bit. Seeds are shared by all voices.";
+            q->description="Drag up or down, or hover and press Up/Down, to step (hold Shift for steps of 100). Click to type an exact integer, 1 to 2147483647. Seeds are shared by all voices.";
             configSwitch(ALGO_A+i,0,fractal::ALGORITHMS-1,requested.family.algorithms[i],std::string("Algorithm ")+char('A'+i),
                 std::vector<std::string>(fractal::ALGORITHM_NAMES.begin(),fractal::ALGORITHM_NAMES.end()));
             configButton(NEW_A+i,std::string("New seed ")+char('A'+i));
             configInput(NEW_A_INPUT+i,std::string("Regenerate seed ")+char('A'+i)+" (mono rising edge)");
         }
         configButton(NEW_ALL,"Legacy: regenerate all four seeds");
-        configButton(STORE_PARAM,"Store complete tone in selected bank");
-        configButton(RECALL_PARAM,"Recall complete tone from selected bank");
-        configParam(SLOT_PARAM,0,15,0,"Tone bank","",0,1,1)->snapEnabled=true;
+        configButton(STORE_PARAM,"Store complete tone in selected slot");
+        configButton(RECALL_PARAM,"Recall complete tone from selected slot");
+        configParam(SLOT_PARAM,0,15,0,"Tone slot","",0,1,1)->snapEnabled=true;
         configInput(NEW_ALL_INPUT,"Legacy: regenerate all seeds");
         configInput(STORE_INPUT,"Legacy: store selected bank");
         configInput(RECALL_INPUT,"Legacy: recall selected bank");
@@ -416,6 +417,18 @@ struct FractalXY : Module {
         }
     }
     void onRandomize(const RandomizeEvent& e) override { Module::onRandomize(e);uiRandomize.fetch_or(15); }
+    // Initialize returns the playing tone to the same standard shape as a
+    // freshly added module: default controls, seeds, algorithms and voice
+    // count. The 16 stored tones, their names and the selected slot are kept.
+    // Rack holds the engine lock here, so process() is not running.
+    void onReset(const ResetEvent& e) override {
+        const float slot=params[SLOT_PARAM].getValue();
+        Module::onReset(e);
+        params[SLOT_PARAM].setValue(slot);
+        for(auto& p:pendingSeeds)p.store(0,std::memory_order_relaxed);
+        applySeeds(fractal::SeedSet());
+        forcedChannels.store(0,std::memory_order_relaxed);
+    }
     std::string panelReadout(int control) {
         double v=0;
         switch(control) {
@@ -428,10 +441,15 @@ struct FractalXY : Module {
         }
         return fractal::panel::readout(control,v);
     }
+    static std::string cleanName(std::string name) {
+        if(name.size()>48)name.resize(48);
+        for(char& c:name)if(c=='\n'||c=='\r'||c=='\t')c=' ';
+        return name;
+    }
     std::string bankName(int i) { std::lock_guard<std::mutex> lock(namesMutex);return i>=0&&i<16?names[i]:""; }
     void setBankName(int i,std::string name) {
-        if(i<0||i>=16)return;if(name.size()>48)name.resize(48);
-        for(char& c:name)if(c=='\n'||c=='\r'||c=='\t')c=' ';
+        if(i<0||i>=16)return;
+        name=cleanName(name);
         std::lock_guard<std::mutex> lock(namesMutex);names[i]=name;
     }
     static json_t* seedsToJson(const fractal::SeedSet& s) {
