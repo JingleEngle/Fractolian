@@ -251,9 +251,16 @@ struct FractalXY : Module {
         bool b=buttonEdges[i].process(params[param].getValue()*10.);
         return a||b;
     }
-    // At full depth a bipolar +/-5 V signal spans the centered XY pad.
-    static constexpr double MORPH_PER_VOLT = .1;
-    double mod(int parameter,int input,int atten,int channel,double unitsPerVolt=.2) {
+    // CV follows the usual Rack convention: at full attenuverter depth 10 V
+    // spans a knob's whole travel, so a +/-5 V LFO around a centred knob (or
+    // 0-10 V from the bottom) sweeps end to end without slamming the limits.
+    // Before 2.5.4 most inputs moved twice that far, so an LFO only had an
+    // effect near its zero crossing. 1 V/oct pitch and octave CV are unchanged.
+    static constexpr double MORPH_PER_VOLT = .1;          // 0..1 knob
+    static constexpr double UNIT_PER_VOLT = .1;           // 0..1 knobs
+    static constexpr double ZOOM_PER_VOLT = .6;           // 0..6 knob
+    static constexpr double POSITION_SLEW_PER_VOLT = .5;  // 0..5 knob
+    double mod(int parameter,int input,int atten,int channel,double unitsPerVolt=UNIT_PER_VOLT) {
         double cv=inputs[input].getPolyVoltage(channel);
         return params[parameter].getValue()+fractal::finite(cv,0)*params[atten].getValue()*unitsPerVolt;
     }
@@ -274,9 +281,9 @@ struct FractalXY : Module {
                 fractal::finite(inputs[OCTAVE_INPUT].getPolyVoltage(c),0)*params[OCTAVE_ATT].getValue(),0,8,3))-4+
                 fractal::finite(inputs[PITCH_INPUT].getPolyVoltage(c),0)*params[TUNE_ATT].getValue(),
             mod(GLIDE_PARAM,GLIDE_INPUT,GLIDE_ATT,c),mod(LEVEL_PARAM,LEVEL_INPUT,LEVEL_ATT,c),
-            params[ZOOM_PARAM].getValue()+fractal::finite(inputs[ZOOM_INPUT].getPolyVoltage(c),0)*params[ZOOM_ATT].getValue()*1.2,
+            params[ZOOM_PARAM].getValue()+fractal::finite(inputs[ZOOM_INPUT].getPolyVoltage(c),0)*params[ZOOM_ATT].getValue()*ZOOM_PER_VOLT,
             mod(POSITION_PARAM,POSITION_INPUT,POSITION_ATT,c),
-            mod(POSITION_SLEW_PARAM,POSITION_SLEW_INPUT,POSITION_SLEW_ATT,c),
+            mod(POSITION_SLEW_PARAM,POSITION_SLEW_INPUT,POSITION_SLEW_ATT,c,POSITION_SLEW_PER_VOLT),
             mod(ZOOM_SLEW_PARAM,ZOOM_SLEW_INPUT,ZOOM_SLEW_ATT,c),
             params[AUTO_LEVEL_PARAM].getValue(),params[ZOOM_ENABLED_PARAM].getValue(),lastSampleRate,params[POSITION_MODE_PARAM].getValue()}};
     }
@@ -303,9 +310,9 @@ struct FractalXY : Module {
                 fractal::finite(inputs[PITCH_INPUT].getPolyVoltage(c),0)*params[TUNE_ATT].getValue();
             if(polyMask&(1u<<4))raw[4]=mod(GLIDE_PARAM,GLIDE_INPUT,GLIDE_ATT,c);
             if(polyMask&(1u<<5))raw[5]=mod(LEVEL_PARAM,LEVEL_INPUT,LEVEL_ATT,c);
-            if(polyMask&(1u<<6))raw[6]=params[ZOOM_PARAM].getValue()+fractal::finite(inputs[ZOOM_INPUT].getPolyVoltage(c),0)*params[ZOOM_ATT].getValue()*1.2;
+            if(polyMask&(1u<<6))raw[6]=params[ZOOM_PARAM].getValue()+fractal::finite(inputs[ZOOM_INPUT].getPolyVoltage(c),0)*params[ZOOM_ATT].getValue()*ZOOM_PER_VOLT;
             if(polyMask&(1u<<7))raw[7]=mod(POSITION_PARAM,POSITION_INPUT,POSITION_ATT,c);
-            if(polyMask&(1u<<8))raw[8]=mod(POSITION_SLEW_PARAM,POSITION_SLEW_INPUT,POSITION_SLEW_ATT,c);
+            if(polyMask&(1u<<8))raw[8]=mod(POSITION_SLEW_PARAM,POSITION_SLEW_INPUT,POSITION_SLEW_ATT,c,POSITION_SLEW_PER_VOLT);
             if(polyMask&(1u<<9))raw[9]=mod(ZOOM_SLEW_PARAM,ZOOM_SLEW_INPUT,ZOOM_SLEW_ATT,c);
         }
         if(!reset&&raw==lastControls[c])return;
