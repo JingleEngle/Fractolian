@@ -28,27 +28,38 @@ enum class Typeface { Label, Number };
 
 std::shared_ptr<window::Font> panelFont(Typeface face) {
     if(!APP || !APP->window) return nullptr;
-    static const auto label=asset::system("res/fonts/Nunito-Bold.ttf");
+    static const auto label=asset::plugin(pluginInstance,"res/fonts/Audiowide-Regular.ttf");
     static const auto number=asset::system("res/fonts/ShareTechMono-Regular.ttf");
     auto font=APP->window->loadFont(face==Typeface::Number ? number : label);
     return font ? font : APP->window->uiFont;
 }
 
-void textAt(NVGcontext* vg,float x,float y,const std::string& s,float size=10,NVGcolor color=ink(),int align=NVG_ALIGN_CENTER,Typeface face=Typeface::Label) {
+// Audiowide is wider than the old label font, so label sizes are scaled to keep the old widths.
+constexpr float LABEL_SCALE=.86f;
+// outline: a black edge for labels that sit straight on the fractal background.
+void textAt(NVGcontext* vg,float x,float y,const std::string& s,float size=10,NVGcolor color=ink(),int align=NVG_ALIGN_CENTER,Typeface face=Typeface::Label,bool outline=false) {
     auto font=panelFont(face);
     if(!font)return;
+    if(face==Typeface::Label)size*=LABEL_SCALE;
     nvgFontFaceId(vg,font->handle);nvgFontSize(vg,size);
-    nvgTextAlign(vg,align|NVG_ALIGN_MIDDLE);nvgFillColor(vg,color);
+    nvgTextAlign(vg,align|NVG_ALIGN_MIDDLE);
+    if(outline) {
+        const float r=std::max(.7f,size*.09f);
+        nvgFillColor(vg,nvgRGB(0,0,0));
+        for(int k=0;k<16;++k){const float t=k*float(M_PI)/8;nvgText(vg,px(x)+r*std::cos(t),px(y)+r*std::sin(t),s.c_str(),nullptr);}
+    }
+    nvgFillColor(vg,color);
     nvgText(vg,px(x),px(y),s.c_str(),nullptr);
 }
 // Like textAt, but shrinks the text to fit maxWidth (mm).
-void fitText(NVGcontext* vg,float x,float y,const std::string& s,float size,float maxWidth,NVGcolor color=ink(),int align=NVG_ALIGN_CENTER,Typeface face=Typeface::Label) {
+void fitText(NVGcontext* vg,float x,float y,const std::string& s,float size,float maxWidth,NVGcolor color=ink(),int align=NVG_ALIGN_CENTER,Typeface face=Typeface::Label,bool outline=false) {
     auto font=panelFont(face);
     if(!font)return;
-    nvgFontFaceId(vg,font->handle);nvgFontSize(vg,size);
+    const float scale=face==Typeface::Label?LABEL_SCALE:1.f;
+    nvgFontFaceId(vg,font->handle);nvgFontSize(vg,size*scale);
     const float width=nvgTextBounds(vg,0,0,s.c_str(),nullptr,nullptr);
     if(width>px(maxWidth))size*=px(maxWidth)/width;
-    textAt(vg,x,y,s,size,color,align,face);
+    textAt(vg,x,y,s,size,color,align,face,outline);
 }
 void boxFrame(NVGcontext* vg,float w,float h,NVGcolor border=nvgRGB(79,107,125),NVGcolor fill=nvgRGB(8,18,28)) {
     nvgBeginPath(vg);nvgRoundedRect(vg,.5f,.5f,w-1,h-1,1.3f);nvgFillColor(vg,fill);nvgFill(vg);
@@ -612,35 +623,54 @@ struct BankPicker : app::ParamWidget {
     }
 };
 
-struct Face : widget::Widget {
-    F* module=nullptr;
+// The panel's fixed labels. Drawn into a framebuffer, redrawn only when a value shown here changes,
+// because the outlines cost 17 text draws per label.
+struct Face : widget::FramebufferWidget {
+    F* module=nullptr;int lastChannels=-1;
     std::array<float,12> lastAtt;std::array<std::string,12> attText;
     Face(){lastAtt.fill(std::numeric_limits<float>::quiet_NaN());}
     void step() override {
-        for(int i=0;i<12;++i){float value=module?module->params[attenuators[i]].getValue():(i==6?1:0);if(value!=lastAtt[i]){lastAtt[i]=value;attText[i]=string::f("%+.2f",value);}}
-        Widget::step();
+        for(int i=0;i<12;++i){float value=module?module->params[attenuators[i]].getValue():(i==6?1:0);if(value!=lastAtt[i]){lastAtt[i]=value;attText[i]=string::f("%+.2f",value);setDirty();}}
+        const int channels=module?module->liveChannels.load():1;
+        if(channels!=lastChannels){lastChannels=channels;setDirty();}
+        FramebufferWidget::step();
     }
-    void draw(const DrawArgs& a) override {
+    void drawLabels(const DrawArgs& a) {
         auto* vg=a.vg;
         using namespace fractal::panel;
-        textAt(vg,11.5,4.6,"JINGLEENGLE",9.4f,orange(),NVG_ALIGN_LEFT);
-        textAt(vg,WIDTH_MM-11.5,4.6,"24 HP",9.4f,muted(),NVG_ALIGN_RIGHT);
-        for(int i=0;i<4;++i)textAt(vg,5.6,seedY(i),std::string(1,char('A'+i)),13,accent(i));
+        const auto L=Typeface::Label;
+        textAt(vg,WIDTH_MM/2,4.7,"FRACTOLIAN",15.5f,nvgRGB(243,232,205),NVG_ALIGN_CENTER,L,true);
+        textAt(vg,11.5,4.6,"JINGLEENGLE",9.4f,orange(),NVG_ALIGN_LEFT,L,true);
+        textAt(vg,WIDTH_MM-11.5,4.6,"24 HP",9.4f,muted(),NVG_ALIGN_RIGHT,L,true);
+        for(int i=0;i<4;++i)textAt(vg,5.6,seedY(i),std::string(1,char('A'+i)),13,accent(i),NVG_ALIGN_CENTER,L,true);
         for(int i=0;i<12;++i) {
             if(!hasCell(i))continue;
             const float x=cellX(i),dx=modDx(i);const bool narrow=dx<6;
-            fitText(vg,x,titleY(i),labels[i],11.3f,cellWidth(i)-3,i<2?controlColor(i):ink());
-            textAt(vg,x-dx,legendY(i),attText[i],narrow?8.f:10.3f,muted(),NVG_ALIGN_CENTER,Typeface::Number);
-            textAt(vg,x+dx,legendY(i),i==6?(narrow?"V/OCT":"1V/OCT"):"CV",narrow?7.4f:9.5f,ink());
-            if(hasSlew(i))textAt(vg,slewX(i),slewLabelY(i),"SLEW",6.4f,muted());
+            fitText(vg,x,titleY(i),labels[i],11.3f,cellWidth(i)-3,i<2?controlColor(i):ink(),NVG_ALIGN_CENTER,L,true);
+            textAt(vg,x-dx,legendY(i),attText[i],narrow?8.f:10.3f,muted(),NVG_ALIGN_CENTER,Typeface::Number,true);
+            textAt(vg,x+dx,legendY(i),i==6?(narrow?"V/OCT":"1V/OCT"):"CV",narrow?7.4f:9.5f,ink(),NVG_ALIGN_CENTER,L,true);
+            if(hasSlew(i))textAt(vg,slewX(i),slewLabelY(i),"SLEW",6.4f,muted(),NVG_ALIGN_CENTER,L,true);
         }
-        textAt(vg,3.4,122,"BANK",9.5f,muted(),NVG_ALIGN_LEFT);
-        int channels=module?module->liveChannels.load():1;
-        textAt(vg,OUT_X-7.5,122,string::f("%d ch",channels),9.2f,muted());
+        textAt(vg,3.4,122,"BANK",9.5f,muted(),NVG_ALIGN_LEFT,L,true);
+        textAt(vg,OUT_X-7.5,122,string::f("%d ch",lastChannels<0?1:lastChannels),9.2f,muted(),NVG_ALIGN_CENTER,L,true);
         textAt(vg,OUT_X+13.6,122,"OUT",9.2f,nvgRGB(7,27,37));
-        Widget::draw(a);
     }
 };
+struct FacePainter : widget::Widget {
+    Face* owner=nullptr;
+    void draw(const DrawArgs& a) override {owner->drawLabels(a);}
+};
+// The fractal picture behind the whole panel (res/fractal.jpg), under the SVG art.
+struct FractalBackground : widget::Widget {
+    void draw(const DrawArgs& a) override {
+        auto image=APP->window->loadImage(asset::plugin(pluginInstance,"res/fractal.jpg"));
+        if(!image)return;
+        auto* vg=a.vg;
+        nvgBeginPath(vg);nvgRect(vg,0,0,box.size.x,box.size.y);
+        nvgFillPaint(vg,nvgImagePattern(vg,0,0,box.size.x,box.size.y,0,image->handle,1.f));nvgFill(vg);
+    }
+};
+
 // Quality against CPU. These are saved with the patch, not with tones.
 void addEngineOptions(Menu* menu,F* m) {
     const bool full=m->engineOversampling.load()>=fractal::live::OVERSAMPLE&&!m->engineGlide.load();
@@ -672,7 +702,9 @@ struct FractalXYWidget : ModuleWidget {
     ScopePair* scopes=nullptr;
     explicit FractalXYWidget(F* m) {
         setModule(m);setPanel(createPanel(asset::plugin(pluginInstance,"res/FractalXY.svg")));
+        auto* background=new FractalBackground;background->box.size=box.size;addChildBottom(background);
         auto* face=new Face;face->module=m;face->box.size=box.size;addChild(face);
+        auto* painter=new FacePainter;painter->owner=face;painter->box.size=box.size;face->addChild(painter);
         using namespace fractal::panel;
         auto* pad=new XYPad;pad->module=m;pad->box.pos=mm2px(Vec(2,15.5));pad->box.size=mm2px(Vec(PAD_W,37.6));addChild(pad);
         // Centre, Auto level and A/B share the strip above the pad.

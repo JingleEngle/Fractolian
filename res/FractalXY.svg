@@ -1,8 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="121.92mm" height="128.5mm" viewBox="0 0 121.92 128.5">
-<rect x="0" y="0" width="121.92" height="128.5" fill="#101d25"/>
-<rect x="0.8" y="0.8" width="120.320" height="7.6" fill="#1c3339"/>
-<rect x="1.2" y="54.6" width="119.520" height="61.8" fill="#1d303a"/>
-<rect x="1.2" y="85.6" width="119.520" height="30.8" fill="#192c35"/>
 <path d="M0.32 0.32H121.600V128.18H0.32Z" fill="none" stroke="#c18c57" stroke-width="0.45" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1.05 1.05H120.870V127.45H1.05Z" fill="none" stroke="#406165" stroke-width="0.3" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M42.560 4.15h-2.000l-1.200 -2.45h-2.480l-1.360 2.45h-2.160l1.600 1.2h1.440l1.280 -2.25h1.280l1.280 2.25h1.920Z" fill="#a67b50" stroke="#c18c57" stroke-width="0.22" stroke-linejoin="round" stroke-linecap="round"/>
@@ -11,21 +7,6 @@
 <path d="M79.360 4.15h2.000l1.200 -2.45h2.480l1.360 2.45h2.160l-1.600 1.2h-1.440l-1.280 -2.25h-1.280l-1.280 2.25h-1.920Z" fill="#a67b50" stroke="#c18c57" stroke-width="0.22" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M79.960 6.45h2.480l1.080 -2.1h0.760l1.200 2.2h1.720" fill="none" stroke="#53908d" stroke-width="0.42" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M88.684 4.300l0.476 -0.700 0.476 0.700 -0.476 0.700Z" fill="#467a79" stroke="#c18c57" stroke-width="0.24" stroke-linejoin="round" stroke-linecap="round"/>
-<g transform="translate(45.570 2.24) scale(.85)" fill="none" stroke-linejoin="round" stroke-linecap="square">
-<path transform="translate(0.00 0)" d="M0 5V0H2.45 M0 2.45H1.95" stroke="#f3e8cd" stroke-width=".53"/>
-<path transform="translate(3.53 0)" d="M0 5V0H1.35Q2.65 0 2.65 1.25Q2.65 2.55 1.35 2.55H0 M1.2 2.55L2.85 5" stroke="#f3e8cd" stroke-width=".53"/>
-<path transform="translate(7.46 0)" d="M0 5L1.44 0H1.68L3.12 5 M.48 3.4H2.64" stroke="#f3e8cd" stroke-width=".53"/>
-<path transform="translate(11.66 0)" d="M2.65 .48Q2.2 0 1.45 0Q0 0 0 1.55V3.45Q0 5 1.45 5Q2.2 5 2.65 4.52" stroke="#f3e8cd" stroke-width=".53"/>
-<path transform="translate(15.39 0)" d="M0 0H2.9 M1.45 0V5" stroke="#f3e8cd" stroke-width=".53"/>
-<path transform="translate(19.37 0)" d="M1.45 0Q2.9 0 2.9 1.55V3.45Q2.9 5 1.45 5Q0 5 0 3.45V1.55Q0 0 1.45 0Z" stroke="#f3e8cd" stroke-width=".53"/>
-<path transform="translate(23.35 0)" d="M0 0V5H2.4" stroke="#f3e8cd" stroke-width=".53"/>
-<path transform="translate(26.83 0)" d="M0 0H1.2 M.6 0V5 M0 5H1.2" stroke="#f3e8cd" stroke-width=".53"/>
-<path transform="translate(29.11 0)" d="M0 5L1.44 0H1.68L3.12 5 M.48 3.4H2.64" stroke="#f3e8cd" stroke-width=".53"/>
-<path transform="translate(33.31 0)" d="M0 5V0L2.9 5V0" stroke="#f3e8cd" stroke-width=".53"/>
-<path d="M0.59 3.04v1.28" stroke="#c28b55" stroke-width=".22"/>
-<path d="M4.12 3.04v1.28" stroke="#c28b55" stroke-width=".22"/>
-<path d="M23.94 3.04v1.28" stroke="#c28b55" stroke-width=".22"/>
-</g>
 <path d="M1.3 8.45H120.620" fill="none" stroke="#c18c57" stroke-width="0.42" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M3.3 9.2H118.620" fill="none" stroke="#53908d" stroke-width="0.2" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1.3 54.7H120.620" fill="none" stroke="#c18c57" stroke-width="0.42" stroke-linejoin="round" stroke-linecap="round"/>
