@@ -121,6 +121,10 @@ struct FractalXY : Module {
     // patch. The audio thread applies a change at the top of process().
     std::atomic<int> engineOversampling{fractal::live::OVERSAMPLE},engineGlide{0};
     int appliedOversampling=fractal::live::OVERSAMPLE,appliedGlide=0;
+    // How often the SOURCE and OUTPUT scopes are redrawn, chosen from the
+    // right-click menu and saved with the patch. Only the widget reads it.
+    enum { PREVIEW_FPS=30, PREVIEW_LOW_FPS=7 };
+    std::atomic<int> previewFps{PREVIEW_FPS};
     std::array<std::string,16> names;
     std::mutex namesMutex,importMutex; // UI/serialization only
     struct Import {
@@ -519,6 +523,19 @@ struct FractalXY : Module {
         auto* glide=json_object_get(engine,"controlGlide");
         if(json_is_boolean(glide))engineGlide.store(json_is_true(glide)?1:0);
     }
+    // The scope frame rate is a drawing choice for this patch on this
+    // computer, so like engine quality it stays out of tone files.
+    json_t* displayToJson() {
+        json_t* display=json_object();
+        json_object_set_new(display,"previewFps",json_integer(previewFps.load()));
+        return display;
+    }
+    void displayFromJson(json_t* display) {
+        if(!json_is_object(display))return;
+        auto* fps=json_object_get(display,"previewFps");
+        if(json_is_integer(fps))
+            previewFps.store(json_integer_value(fps)<PREVIEW_FPS?PREVIEW_LOW_FPS:PREVIEW_FPS);
+    }
     json_t* dataToJson() override {
         std::lock_guard<std::mutex> lock(importMutex);
         bool pending=importReady.load(std::memory_order_acquire);
@@ -528,6 +545,7 @@ struct FractalXY : Module {
         json_object_set_new(root,"current",toneToJson(pending&&incoming.hasCurrent?incoming.current:currentTone()));
         json_object_set_new(root,"channels",json_integer(pending?incoming.channels:forcedChannels.load()));
         json_object_set_new(root,"engine",engineToJson());
+        json_object_set_new(root,"display",displayToJson());
         std::lock_guard<std::mutex> nameLock(namesMutex);
         for(int i=0;i<16;++i) {
             Tone t;bool valid;
@@ -614,6 +632,7 @@ struct FractalXY : Module {
     }
     void dataFromJson(json_t* root) override {
         engineFromJson(json_object_get(root,"engine"));
+        displayFromJson(json_object_get(root,"display"));
         queueImport(root);
     }
 };
