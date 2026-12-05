@@ -2,11 +2,24 @@
 
 VCV Fractal Oscillator by JingleEngle for VCV Rack 2.
 
-Fractolian 2.3.6 is a 28 HP oscillator with up to 16 voices. Blend four seeded fractal sources on the XY pad, choose from ten formulas, and save up to 16 tones. Connect a pitch cable to 1V/OCT and patch OUT to hear it.
+Fractolian is a 28 HP oscillator with up to 16 voices. Blend four seeded fractal sources on the XY pad, choose from ten formulas, and save up to 16 tones. Connect a pitch cable to 1V/OCT and patch OUT to hear it.
 
 ## Downloads
 
-[Windows x64 plugin](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.3.6-win-x64.vcvplugin)
+<!-- downloads:start -->
+Latest version: **2.3.6**
+
+- [Windows](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.3.6-win-x64.vcvplugin)
+<!-- downloads:end -->
+
+## Install
+
+1. Quit VCV Rack.
+2. Open Rack's user folder. In Rack this is **Help > Open user folder**, so it is easiest to do that just before quitting.
+3. Open the plugins folder inside it: `plugins-win-x64` on Windows, `plugins-mac-arm64` on an Apple Silicon Mac, `plugins-mac-x64` on an Intel Mac.
+4. If there is a `JingleEngleFractal` folder from an earlier version, delete it.
+5. Put the downloaded `.vcvplugin` file in the plugins folder. Do not unzip it.
+6. Start Rack. It unpacks the file by itself, and Fractolian appears in the module browser.
 
 ## Build
 
@@ -17,6 +30,8 @@ make -j2 RACK_DIR=/absolute/path/to/Rack-SDK dist
 ```
 
 The installable `.vcvplugin` package appears in `dist/`. On macOS you can also run `Build Fractolian.command`. The macOS workflow in GitHub Actions builds separate packages for Apple Silicon and Intel Macs.
+
+The `Publish Fractolian downloads` workflow builds the Windows and both Mac packages. Run on `main`, it also saves them in `builds/` and rewrites the download links above for the version in `plugin.json`. Raise that version first; a published version is never overwritten.
 
 Existing patches use the plugin ID `JingleEngleFractal` and module ID `FractalXY`.
 

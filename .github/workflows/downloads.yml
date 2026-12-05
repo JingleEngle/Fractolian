@@ -1,0 +1,50 @@
+name: Publish Fractolian downloads
+# Builds the Windows and both Mac packages. When run on main it also saves
+# them in builds/ and rewrites the README download links, so the front page
+# offers the version in plugin.json. Earlier packages stay in builds/.
+# On any other branch it only builds.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-downloads
+jobs:
+  mac:
+    uses: ./.github/workflows/build-mac.yml
+  windows:
+    uses: ./.github/workflows/build-windows.yml
+  publish:
+    needs: [mac, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/packages
+          merge-multiple: true
+      - name: Save the packages in builds/ and update the README links
+        run: |
+          set -euo pipefail
+          version=$(jq -er .version plugin.json)
+          packages="$RUNNER_TEMP/packages"
+          test "$(find "$packages" -type f | wc -l)" -eq 3
+          for platform in win-x64 mac-arm64 mac-x64; do
+            file="Fractolian-$version-$platform.vcvplugin"
+            test -s "$packages/$file"
+            if [ -e "builds/$file" ]; then
+              echo "::error::builds/$file already exists. Raise the version in plugin.json first."
+              exit 1
+            fi
+            cp "$packages/$file" builds/
+          done
+          python3 tools/readme_downloads.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add builds README.md
+          git commit -m "Publish Fractolian $version downloads"
+          git push origin HEAD:main
