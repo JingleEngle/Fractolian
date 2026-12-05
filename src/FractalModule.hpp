@@ -119,12 +119,13 @@ struct FractalXY : Module {
     std::atomic<unsigned> uiRandomize{0};
     // Engine quality, chosen from the right-click menu and saved with the
     // patch. The audio thread applies a change at the top of process().
-    std::atomic<int> engineOversampling{fractal::live::OVERSAMPLE},engineGlide{0};
+    // New modules start on the lighter settings (Jingle, 2.5.5): oversampling Off, 7 fps preview.
+    std::atomic<int> engineOversampling{1},engineGlide{0};
     int appliedOversampling=fractal::live::OVERSAMPLE,appliedGlide=0;
     // How often the SOURCE and OUTPUT scopes are redrawn, chosen from the
     // right-click menu and saved with the patch. Only the widget reads it.
     enum { PREVIEW_FPS=30, PREVIEW_LOW_FPS=7 };
-    std::atomic<int> previewFps{PREVIEW_FPS};
+    std::atomic<int> previewFps{PREVIEW_LOW_FPS};
     std::array<std::string,16> names;
     std::mutex namesMutex,importMutex; // UI/serialization only
     struct Import {
