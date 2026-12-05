@@ -5,8 +5,8 @@ Usage: python3 tools/panel_svg.py res/FractalXY.svg
 
 Text, knobs, jacks, readouts, the XY pad and the scopes are drawn by the
 plugin on top of this. Keep the geometry in step with
-src/PanelPresentation.hpp. Rack's SVG loader has no text support, so the
-title is drawn as paths.
+src/PanelPresentation.hpp. There is no background fill: the plugin draws res/fractal.jpg under this
+art, so the panel's own shading was removed (2.5.1).
 """
 import math
 import sys
@@ -104,10 +104,6 @@ def cell(x0, w, row, title_mm, slew=False):
 
 
 raw(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{H}mm" viewBox="0 0 {W} {H}">')
-raw(f'<rect x="0" y="0" width="{W}" height="{H}" fill="#101d25"/>')
-raw(f'<rect x="0.8" y="0.8" width="{W - 1.6:.3f}" height="7.6" fill="#1c3339"/>')
-raw(f'<rect x="1.2" y="54.6" width="{W - 2.4:.3f}" height="61.8" fill="#1d303a"/>')
-raw(f'<rect x="1.2" y="85.6" width="{W - 2.4:.3f}" height="30.8" fill="#192c35"/>')
 line(f'M0.32 0.32H{W - .32:.3f}V{H - .32}H0.32Z', GOLD, .45)
 line(f'M1.05 1.05H{W - 1.05:.3f}V{H - 1.05}H1.05Z', DIM, .3)
 
@@ -120,18 +116,7 @@ for s in (-1, 1):
          GOLD, .22, '#a67b50')
     line(f'M{x + s * 1.5 * k:.3f} 6.45h{s * 6.2 * k:.3f}l{s * 2.7 * k:.3f} -2.1h{s * 1.9 * k:.3f}l{s * 3 * k:.3f} 2.2h{s * 4.3 * k:.3f}', TEAL, .42)
     dia(x + s * 24.5 * k, 4.3, .7, '#467a79')
-raw(f'<g transform="translate({c - 15.39:.3f} 2.24) scale(.85)" fill="none" stroke-linejoin="round" stroke-linecap="square">')
-LETTERS = [  # F R A C T O L I A N
-    (0.00, 'M0 5V0H2.45 M0 2.45H1.95'), (3.53, 'M0 5V0H1.35Q2.65 0 2.65 1.25Q2.65 2.55 1.35 2.55H0 M1.2 2.55L2.85 5'),
-    (7.46, 'M0 5L1.44 0H1.68L3.12 5 M.48 3.4H2.64'), (11.66, 'M2.65 .48Q2.2 0 1.45 0Q0 0 0 1.55V3.45Q0 5 1.45 5Q2.2 5 2.65 4.52'),
-    (15.39, 'M0 0H2.9 M1.45 0V5'), (19.37, 'M1.45 0Q2.9 0 2.9 1.55V3.45Q2.9 5 1.45 5Q0 5 0 3.45V1.55Q0 0 1.45 0Z'),
-    (23.35, 'M0 0V5H2.4'), (26.83, 'M0 0H1.2 M.6 0V5 M0 5H1.2'), (29.11, 'M0 5L1.44 0H1.68L3.12 5 M.48 3.4H2.64'),
-    (33.31, 'M0 5V0L2.9 5V0')]
-for dx, d in LETTERS:
-    raw(f'<path transform="translate({dx:.2f} 0)" d="{d}" stroke="#f3e8cd" stroke-width=".53"/>')
-for dx in (.59, 4.12, 23.94):
-    raw(f'<path d="M{dx} 3.04v1.28" stroke="#c28b55" stroke-width=".22"/>')
-raw('</g>')
+# The title itself is drawn by the plugin in Audiowide (Face in src/FractalXY.cpp).
 
 rule(8.45)
 for y in (ROW0, ROW0 + ROW_H, ROW0 + 2 * ROW_H):
