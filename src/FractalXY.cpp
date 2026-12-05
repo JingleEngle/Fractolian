@@ -651,7 +651,6 @@ struct Face : widget::FramebufferWidget {
             textAt(vg,x+dx,legendY(i),i==6?(narrow?"V/OCT":"1V/OCT"):"CV",narrow?7.4f:9.5f,ink(),NVG_ALIGN_CENTER,L,true);
             if(hasSlew(i))textAt(vg,slewX(i),slewLabelY(i),"SLEW",6.4f,muted(),NVG_ALIGN_CENTER,L,true);
         }
-        textAt(vg,3.4,122,"BANK",9.5f,muted(),NVG_ALIGN_LEFT,L,true);
         textAt(vg,OUT_X-7.5,122,string::f("%d ch",lastChannels<0?1:lastChannels),9.2f,muted(),NVG_ALIGN_CENTER,L,true);
         textAt(vg,OUT_X+13.6,122,"OUT",9.2f,nvgRGB(7,27,37));
     }
@@ -737,8 +736,10 @@ struct FractalXYWidget : ModuleWidget {
         for(const auto& slew:slews)
             addParam(createParamCentered<SlewDial>(mm2px(Vec(slewX(slew[0]),slewY(slew[0]))),m,slew[1]));
         // Bottom strip, laid out leftwards from the output plate.
-        const float lights=OUT_X-18.7,recallX=lights-18.6,storeX=recallX-15.5;
-        auto* bank=createParam<BankPicker>(mm2px(Vec(12.3,118.5)),m,F::SLOT_PARAM);bank->box.size=mm2px(Vec(storeX-13.3,7));addParam(bank);
+        const float lights=OUT_X-18.7,recallX=lights-18.6;
+        // Bottom row, left to right: STORE, bank selector, RECALL (Jingle's order, 2.5.5).
+        const float storeX=2.4,bankX=storeX+14.5+1;
+        auto* bank=createParam<BankPicker>(mm2px(Vec(bankX,118.5)),m,F::SLOT_PARAM);bank->box.size=mm2px(Vec(recallX-1-bankX,7));addParam(bank);
         auto* store=createParam<TextSwitch>(mm2px(Vec(storeX,118.5)),m,F::STORE_PARAM);store->momentary=true;store->label="STORE";store->box.size=mm2px(Vec(14.5,7));addParam(store);
         auto* recall=createParam<TextSwitch>(mm2px(Vec(recallX,118.5)),m,F::RECALL_PARAM);recall->momentary=true;recall->label="RECALL";recall->box.size=mm2px(Vec(16,7));addParam(recall);
         addChild(createLightCentered<TinyLight<YellowLight>>(mm2px(Vec(lights,122)),m,F::BUSY_LIGHT));
