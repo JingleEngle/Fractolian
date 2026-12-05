@@ -36,11 +36,16 @@ std::shared_ptr<window::Font> panelFont(Typeface face) {
 
 // Audiowide is wider than the old label font, so label sizes are scaled to keep the old widths.
 constexpr float LABEL_SCALE=.86f;
-// outline: a black edge for labels that sit straight on the fractal background.
-void textAt(NVGcontext* vg,float x,float y,const std::string& s,float size=10,NVGcolor color=ink(),int align=NVG_ALIGN_CENTER,Typeface face=Typeface::Label,bool outline=false) {
+// Jingle asked for bigger text with nothing too small (2.5.6): every size grows by TEXT_BOOST and
+// none goes under MIN_TEXT_PX, unless it has to shrink to fit its space.
+constexpr float TEXT_BOOST=1.2f,MIN_TEXT_PX=8.f;
+float textSize(float size,Typeface face) {
+    return std::max(size*(face==Typeface::Label?LABEL_SCALE:1.f)*TEXT_BOOST,MIN_TEXT_PX);
+}
+// Draws at an exact font size in px. outline: a black edge for labels that sit straight on the fractal background.
+void textAtPx(NVGcontext* vg,float x,float y,const std::string& s,float size,NVGcolor color,int align,Typeface face,bool outline) {
     auto font=panelFont(face);
     if(!font)return;
-    if(face==Typeface::Label)size*=LABEL_SCALE;
     nvgFontFaceId(vg,font->handle);nvgFontSize(vg,size);
     nvgTextAlign(vg,align|NVG_ALIGN_MIDDLE);
     if(outline) {
@@ -51,15 +56,18 @@ void textAt(NVGcontext* vg,float x,float y,const std::string& s,float size=10,NV
     nvgFillColor(vg,color);
     nvgText(vg,px(x),px(y),s.c_str(),nullptr);
 }
+void textAt(NVGcontext* vg,float x,float y,const std::string& s,float size=10,NVGcolor color=ink(),int align=NVG_ALIGN_CENTER,Typeface face=Typeface::Label,bool outline=false) {
+    textAtPx(vg,x,y,s,textSize(size,face),color,align,face,outline);
+}
 // Like textAt, but shrinks the text to fit maxWidth (mm).
 void fitText(NVGcontext* vg,float x,float y,const std::string& s,float size,float maxWidth,NVGcolor color=ink(),int align=NVG_ALIGN_CENTER,Typeface face=Typeface::Label,bool outline=false) {
     auto font=panelFont(face);
     if(!font)return;
-    const float scale=face==Typeface::Label?LABEL_SCALE:1.f;
-    nvgFontFaceId(vg,font->handle);nvgFontSize(vg,size*scale);
+    float e=textSize(size,face);
+    nvgFontFaceId(vg,font->handle);nvgFontSize(vg,e);
     const float width=nvgTextBounds(vg,0,0,s.c_str(),nullptr,nullptr);
-    if(width>px(maxWidth))size*=px(maxWidth)/width;
-    textAt(vg,x,y,s,size,color,align,face,outline);
+    if(width>px(maxWidth))e*=px(maxWidth)/width;
+    textAtPx(vg,x,y,s,e,color,align,face,outline);
 }
 void boxFrame(NVGcontext* vg,float w,float h,NVGcolor border=nvgRGB(79,107,125),NVGcolor fill=nvgRGB(8,18,28)) {
     nvgBeginPath(vg);nvgRoundedRect(vg,.5f,.5f,w-1,h-1,1.3f);nvgFillColor(vg,fill);nvgFill(vg);
@@ -193,13 +201,7 @@ struct ValueReadout : app::ParamWidget {
     void draw(const DrawArgs& a) override {
         auto* vg=a.vg;boxFrame(vg,box.size.x,box.size.y);
         nvgSave(vg);nvgIntersectScissor(vg,2,1,box.size.x-4,box.size.y-2);
-        float size=corner>=0?11.f:11.8f;
-        if(auto font=panelFont(Typeface::Number)) {
-            nvgFontFaceId(vg,font->handle);nvgFontSize(vg,size);
-            float width=nvgTextBounds(vg,0,0,cached.c_str(),nullptr,nullptr);
-            if(width>box.size.x-7)size*= (box.size.x-7)/width;
-        }
-        textAt(vg,box.size.x/px(2),box.size.y/px(2),cached,size,corner>=0?ink():color,NVG_ALIGN_CENTER,Typeface::Number);
+        fitText(vg,box.size.x/px(2),box.size.y/px(2),cached,corner>=0?11.f:11.8f,(box.size.x-7)/px(1),corner>=0?ink():color,NVG_ALIGN_CENTER,Typeface::Number);
         nvgRestore(vg);Widget::draw(a);
     }
     // Seeds: drag up/down or hover and press Up/Down to step through
@@ -287,7 +289,7 @@ struct TextSwitch : app::Switch {
             nvgBeginPath(vg);nvgRect(vg,3,box.size.y*.5f-3.5f,7,7);nvgFillColor(vg,on?cyan():nvgRGB(8,18,28));nvgFill(vg);
             nvgStrokeWidth(vg,.7f);nvgStrokeColor(vg,muted());nvgStroke(vg);
             if(on){nvgBeginPath(vg);nvgMoveTo(vg,4,box.size.y*.5f);nvgLineTo(vg,6,box.size.y*.5f+2);nvgLineTo(vg,9,box.size.y*.5f-2);nvgStrokeColor(vg,nvgRGB(8,18,28));nvgStroke(vg);}
-            textAt(vg,4.3f,box.size.y/px(2),label,9.1f,ink(),NVG_ALIGN_LEFT);
+            fitText(vg,4.3f,box.size.y/px(2),label,9.1f,box.size.x/px(1)-5,ink(),NVG_ALIGN_LEFT);
         } else if(paramId>=F::NEW_A && paramId<=F::NEW_D) {
             const float cx=box.size.x*.5f,cy=box.size.y*.52f,r=box.size.x*.25f;
             const auto pen=filled?nvgRGB(8,18,28):color;
@@ -296,13 +298,13 @@ struct TextSwitch : app::Switch {
             nvgBeginPath(vg);nvgMoveTo(vg,cx-1.7f,cy-r);
             nvgLineTo(vg,cx+1.2f,cy-r-1.9f);nvgLineTo(vg,cx+1.2f,cy-r+1.9f);
             nvgClosePath(vg);nvgFillColor(vg,pen);nvgFill(vg);
-        } else textAt(vg,box.size.x/px(2),box.size.y/px(2),label,9.8f,filled?nvgRGB(8,18,28):color);
+        } else fitText(vg,box.size.x/px(2),box.size.y/px(2),label,9.8f,box.size.x/px(1)-1.6f,filled?nvgRGB(8,18,28):color);
         Widget::draw(a);
     }
 };
 struct ActionButton : widget::OpaqueWidget {
     std::string label;std::function<void()> action;
-    void draw(const DrawArgs& a) override {boxFrame(a.vg,box.size.x,box.size.y);textAt(a.vg,box.size.x/px(2),box.size.y/px(2),label,9.1f);Widget::draw(a);}
+    void draw(const DrawArgs& a) override {boxFrame(a.vg,box.size.x,box.size.y);fitText(a.vg,box.size.x/px(2),box.size.y/px(2),label,9.1f,box.size.x/px(1)-1.6f);Widget::draw(a);}
     void onButton(const event::Button& e) override {
         if(e.button==GLFW_MOUSE_BUTTON_LEFT&&e.action==GLFW_PRESS){if(action)action();e.consume(this);return;}
         OpaqueWidget::onButton(e);
@@ -639,20 +641,22 @@ struct Face : widget::FramebufferWidget {
         auto* vg=a.vg;
         using namespace fractal::panel;
         const auto L=Typeface::Label;
-        textAt(vg,WIDTH_MM/2,4.7,"FRACTOLIAN",15.5f,nvgRGB(243,232,205),NVG_ALIGN_CENTER,L,true);
-        textAt(vg,11.5,4.6,"JINGLEENGLE",9.4f,orange(),NVG_ALIGN_LEFT,L,true);
-        textAt(vg,WIDTH_MM-11.5,4.6,"24 HP",9.4f,muted(),NVG_ALIGN_RIGHT,L,true);
+        fitText(vg,WIDTH_MM/2,4.7,"FRACTOLIAN",15.5f,30.8f,nvgRGB(243,232,205),NVG_ALIGN_CENTER,L,true);
+        fitText(vg,11.5,4.6,"JINGLEENGLE",9.4f,20.f,orange(),NVG_ALIGN_LEFT,L,true);
+        fitText(vg,WIDTH_MM-11.5,4.6,"24 HP",9.4f,16.f,muted(),NVG_ALIGN_RIGHT,L,true);
         for(int i=0;i<4;++i)textAt(vg,5.6,seedY(i),std::string(1,char('A'+i)),13,accent(i),NVG_ALIGN_CENTER,L,true);
         for(int i=0;i<12;++i) {
             if(!hasCell(i))continue;
             const float x=cellX(i),dx=modDx(i);const bool narrow=dx<6;
             fitText(vg,x,titleY(i),labels[i],11.3f,cellWidth(i)-3,i<2?controlColor(i):ink(),NVG_ALIGN_CENTER,L,true);
-            textAt(vg,x-dx,legendY(i),attText[i],narrow?8.f:10.3f,muted(),NVG_ALIGN_CENTER,Typeface::Number,true);
-            textAt(vg,x+dx,legendY(i),i==6?(narrow?"V/OCT":"1V/OCT"):"CV",narrow?7.4f:9.5f,ink(),NVG_ALIGN_CENTER,L,true);
-            if(hasSlew(i))textAt(vg,slewX(i),slewLabelY(i),"SLEW",6.4f,muted(),NVG_ALIGN_CENTER,L,true);
+            const float legendW=std::min(2*dx-1.2f,11.f);
+            fitText(vg,x-dx,legendY(i),attText[i],10.3f,legendW,muted(),NVG_ALIGN_CENTER,Typeface::Number,true);
+            fitText(vg,x+dx,legendY(i),i==6?(narrow?"V/OCT":"1V/OCT"):"CV",9.5f,legendW,ink(),NVG_ALIGN_CENTER,L,true);
+            // SLEW sits under the small knob, nudged left into the gap beside the big knob so it can be larger.
+            if(hasSlew(i))fitText(vg,slewX(i)-.8f,slewLabelY(i)+.3f,"SLEW",7.4f,6.6f,muted(),NVG_ALIGN_CENTER,L,true);
         }
-        textAt(vg,OUT_X-7.5,122,string::f("%d ch",lastChannels<0?1:lastChannels),9.2f,muted(),NVG_ALIGN_CENTER,L,true);
-        textAt(vg,OUT_X+13.6,122,"OUT",9.2f,nvgRGB(7,27,37));
+        fitText(vg,OUT_X-7.5,122,string::f("%d ch",lastChannels<0?1:lastChannels),9.2f,10.f,muted(),NVG_ALIGN_CENTER,L,true);
+        fitText(vg,OUT_X+13.6,122,"OUT",9.2f,7.f,nvgRGB(7,27,37));
     }
 };
 struct FacePainter : widget::Widget {
