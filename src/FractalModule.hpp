@@ -113,10 +113,14 @@ struct FractalXY : Module {
     uint64_t processedVoiceSamples=0;
     double bankMix=1,lastSampleRate=0;
     bool outputWasConnected=false;
-    std::atomic<float> liveX{.5f},liveY{.5f},liveRough{.68f},liveHz{220},liveGlideMs{20},livePosition{.5f},liveLogZoom{0};
+    std::atomic<float> liveX{.5f},liveY{.5f},liveRough{.68f},liveHz{261.6255653f},liveGlideMs{20},livePosition{.5f},liveLogZoom{0};
     std::atomic<int> liveChannels{1},forcedChannels{0};
     std::atomic<int> uiStore{-1},uiRecall{-1},noticeCode{0};
     std::atomic<unsigned> uiRandomize{0};
+    // Engine quality, chosen from the right-click menu and saved with the
+    // patch. The audio thread applies a change at the top of process().
+    std::atomic<int> engineOversampling{fractal::live::OVERSAMPLE},engineGlide{0};
+    int appliedOversampling=fractal::live::OVERSAMPLE,appliedGlide=0;
     std::array<std::string,16> names;
     std::mutex namesMutex,importMutex; // UI/serialization only
     struct Import {
@@ -134,9 +138,10 @@ struct FractalXY : Module {
         configParam<ExactQuantity>(Y_PARAM,0,1,.5,"Morph Y (top to bottom)");
         configParam<ExactQuantity>(ROUGH_PARAM,0,1,.68,"Source roughness (shared by all voices)");
         configParam<ExactQuantity>(SMOOTH_PARAM,0,1,.25,"Smoothing","%",0,100);
-        configParam<TuneQuantity>(TUNE_PARAM,-12,12,9,"Tune relative to C"," st");
+        // TUNE and OCTAVE default to C4 (0 V = C4), which is also knob-centre.
+        configParam<TuneQuantity>(TUNE_PARAM,-12,12,0,"Tune relative to C"," st");
         getParamQuantity(TUNE_PARAM)->description="Panel shows live channel-1 frequency. Right-click entry is semitones relative to C.";
-        configParam(OCTAVE_PARAM,0,8,3,"Octave")->snapEnabled=true;
+        configParam(OCTAVE_PARAM,0,8,4,"Octave")->snapEnabled=true;
         configParam<GlideQuantity>(GLIDE_PARAM,0,1,fractal::glideNormalized(.02),"Pitch glide time constant"," ms");
         configParam<LevelQuantity>(LEVEL_PARAM,0,1,42.f/57.f,"Output level"," dB");
         configParam<ZoomQuantity>(ZOOM_PARAM,0,6,0,"Zoom","x");
@@ -161,16 +166,16 @@ struct FractalXY : Module {
             lastSeedProxy[i]=static_cast<float>(requested.family.seeds[i]);
             auto* q=configParam<SeedQuantity>(SEED_A+i,1,static_cast<float>(MAX_EXACT_SEED),lastSeedProxy[i],std::string("Seed ")+char('A'+i));
             q->snapEnabled=true;
-            q->description="Exact integer 1 to 2147483647. Text entry and JSON preserve every bit. Seeds are shared by all voices.";
+            q->description="Drag up or down, or hover and press Up/Down, to step (hold Shift for steps of 100). Click to type an exact integer, 1 to 2147483647. Seeds are shared by all voices.";
             configSwitch(ALGO_A+i,0,fractal::ALGORITHMS-1,requested.family.algorithms[i],std::string("Algorithm ")+char('A'+i),
                 std::vector<std::string>(fractal::ALGORITHM_NAMES.begin(),fractal::ALGORITHM_NAMES.end()));
             configButton(NEW_A+i,std::string("New seed ")+char('A'+i));
             configInput(NEW_A_INPUT+i,std::string("Regenerate seed ")+char('A'+i)+" (mono rising edge)");
         }
         configButton(NEW_ALL,"Legacy: regenerate all four seeds");
-        configButton(STORE_PARAM,"Store complete tone in selected bank");
-        configButton(RECALL_PARAM,"Recall complete tone from selected bank");
-        configParam(SLOT_PARAM,0,15,0,"Tone bank","",0,1,1)->snapEnabled=true;
+        configButton(STORE_PARAM,"Store complete tone in selected slot");
+        configButton(RECALL_PARAM,"Recall complete tone from selected slot");
+        configParam(SLOT_PARAM,0,15,0,"Tone slot","",0,1,1)->snapEnabled=true;
         configInput(NEW_ALL_INPUT,"Legacy: regenerate all seeds");
         configInput(STORE_INPUT,"Legacy: store selected bank");
         configInput(RECALL_INPUT,"Legacy: recall selected bank");
@@ -304,9 +309,9 @@ struct FractalXY : Module {
         t.x=fractal::safe(raw[0],0,1,.5);t.y=fractal::safe(raw[1],0,1,.5);
         t.smoothing=fractal::safe(raw[2],0,1,.25);
         if(reset||raw[3]!=before[3]||raw[12]!=before[12])t.frequency=std::min(lastSampleRate*.42,
-            261.6255653005986*std::exp2(fractal::safe(raw[3],-16,16,-.25)));
+            261.6255653005986*fractal::fastmath::exp2(fractal::safe(raw[3],-16,16,-.25)));
         if(reset||raw[4]!=before[4])t.glideMs=fractal::glideSeconds(raw[4])*1000;
-        if(reset||raw[5]!=before[5])t.volume=std::pow(10.,(-60+57*fractal::safe(raw[5],0,1,42./57))/20);
+        if(reset||raw[5]!=before[5])t.volume=fractal::fastmath::exp10((-60+57*fractal::safe(raw[5],0,1,42./57))/20);
         bool zoom=raw[11]>=.5;t.logZoom=zoom?fractal::safe(raw[6],0,6,0):0;
         t.position=zoom?fractal::safe(raw[7],0,1,.5):.5;
         t.mode=static_cast<fractal::live::PositionMode>(int(std::round(fractal::safe(raw[13],0,2,1))));
@@ -322,6 +327,12 @@ struct FractalXY : Module {
             lastSampleRate=args.sampleRate;
             for(auto& v:voices)v.setSampleRate(lastSampleRate);
             telemetryRemaining=1;
+        }
+        const int oversampling=engineOversampling.load(std::memory_order_relaxed);
+        const int glide=engineGlide.load(std::memory_order_relaxed);
+        if(oversampling!=appliedOversampling||glide!=appliedGlide) {
+            appliedOversampling=oversampling;appliedGlide=glide;
+            for(auto& v:voices) {v.setOversampling(oversampling);v.setControlGlide(glide!=0);}
         }
         if(importReady.load(std::memory_order_acquire)) {
             for(int i=0;i<16;++i) {
@@ -416,6 +427,18 @@ struct FractalXY : Module {
         }
     }
     void onRandomize(const RandomizeEvent& e) override { Module::onRandomize(e);uiRandomize.fetch_or(15); }
+    // Initialize returns the playing tone to the same standard shape as a
+    // freshly added module: default controls, seeds, algorithms and voice
+    // count. The 16 stored tones, their names and the selected slot are kept.
+    // Rack holds the engine lock here, so process() is not running.
+    void onReset(const ResetEvent& e) override {
+        const float slot=params[SLOT_PARAM].getValue();
+        Module::onReset(e);
+        params[SLOT_PARAM].setValue(slot);
+        for(auto& p:pendingSeeds)p.store(0,std::memory_order_relaxed);
+        applySeeds(fractal::SeedSet());
+        forcedChannels.store(0,std::memory_order_relaxed);
+    }
     std::string panelReadout(int control) {
         double v=0;
         switch(control) {
@@ -428,10 +451,15 @@ struct FractalXY : Module {
         }
         return fractal::panel::readout(control,v);
     }
+    static std::string cleanName(std::string name) {
+        if(name.size()>48)name.resize(48);
+        for(char& c:name)if(c=='\n'||c=='\r'||c=='\t')c=' ';
+        return name;
+    }
     std::string bankName(int i) { std::lock_guard<std::mutex> lock(namesMutex);return i>=0&&i<16?names[i]:""; }
     void setBankName(int i,std::string name) {
-        if(i<0||i>=16)return;if(name.size()>48)name.resize(48);
-        for(char& c:name)if(c=='\n'||c=='\r'||c=='\t')c=' ';
+        if(i<0||i>=16)return;
+        name=cleanName(name);
         std::lock_guard<std::mutex> lock(namesMutex);names[i]=name;
     }
     static json_t* seedsToJson(const fractal::SeedSet& s) {
@@ -475,6 +503,22 @@ struct FractalXY : Module {
         }
         t.hasControls=true;return true;
     }
+    // Engine quality belongs to the patch and to module presets. Tone files
+    // do not carry it: how much CPU to spend is the listener's choice.
+    json_t* engineToJson() {
+        json_t* engine=json_object();
+        json_object_set_new(engine,"oversampling",json_integer(engineOversampling.load()));
+        json_object_set_new(engine,"controlGlide",json_boolean(engineGlide.load()!=0));
+        return engine;
+    }
+    void engineFromJson(json_t* engine) {
+        if(!json_is_object(engine))return;
+        auto* oversampling=json_object_get(engine,"oversampling");
+        if(json_is_integer(oversampling))
+            engineOversampling.store(json_integer_value(oversampling)>=fractal::live::OVERSAMPLE?fractal::live::OVERSAMPLE:1);
+        auto* glide=json_object_get(engine,"controlGlide");
+        if(json_is_boolean(glide))engineGlide.store(json_is_true(glide)?1:0);
+    }
     json_t* dataToJson() override {
         std::lock_guard<std::mutex> lock(importMutex);
         bool pending=importReady.load(std::memory_order_acquire);
@@ -483,6 +527,7 @@ struct FractalXY : Module {
         json_object_set_new(root,"version",json_integer(2));
         json_object_set_new(root,"current",toneToJson(pending&&incoming.hasCurrent?incoming.current:currentTone()));
         json_object_set_new(root,"channels",json_integer(pending?incoming.channels:forcedChannels.load()));
+        json_object_set_new(root,"engine",engineToJson());
         std::lock_guard<std::mutex> nameLock(namesMutex);
         for(int i=0;i<16;++i) {
             Tone t;bool valid;
@@ -567,7 +612,10 @@ struct FractalXY : Module {
         incoming=parsed;for(int i=0;i<16;++i)setBankName(i,parsedNames[i]);
         importReady.store(true,std::memory_order_release);return true;
     }
-    void dataFromJson(json_t* root) override { queueImport(root); }
+    void dataFromJson(json_t* root) override {
+        engineFromJson(json_object_get(root,"engine"));
+        queueImport(root);
+    }
 };
 
 inline std::string SeedQuantity::getDisplayValueString() {

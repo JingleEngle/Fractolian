@@ -131,6 +131,7 @@ private:
                 SourceRequest latest;
                 uint64_t v = version;
                 if (!staleFamily && request.read(latest, v) && latest.family == target.family) {
+                    pack(next);
                     slots[index].bank = std::move(next);
                     slots[index].bank.revision = nextRevision++;
                     slots[index].request = target;

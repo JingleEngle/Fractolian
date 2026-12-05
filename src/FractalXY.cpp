@@ -21,7 +21,7 @@ const int attenuators[]={F::X_ATT,F::Y_ATT,F::ZOOM_ATT,F::POSITION_ATT,F::ROUGH_
     F::TUNE_ATT,F::OCTAVE_ATT,F::GLIDE_ATT,F::LEVEL_ATT,F::POSITION_SLEW_ATT,F::ZOOM_SLEW_ATT};
 const int inputs[]={F::X_INPUT,F::Y_INPUT,F::ZOOM_INPUT,F::POSITION_INPUT,F::ROUGH_INPUT,F::SMOOTH_INPUT,
     F::PITCH_INPUT,F::OCTAVE_INPUT,F::GLIDE_INPUT,F::LEVEL_INPUT,F::POSITION_SLEW_INPUT,F::ZOOM_SLEW_INPUT};
-const char* labels[]={"MORPH X","MORPH Y","ZOOM","POSITION","ROUGHNESS","SMOOTHING",
+const char* labels[]={"X","Y","ZOOM","POSITION","ROUGHNESS","SMOOTHING",
     "TUNE","OCTAVE","GLIDE","LEVEL","POS SLEW","ZOOM SLEW"};
 
 enum class Typeface { Label, Number };
@@ -68,13 +68,11 @@ struct Dial : app::Knob {
         if(auto* q=getParamQuantity())return q->getScaledValue();
         // Module browser thumbnails have no Module. Show actual default knob
         // positions without constructing an audio engine or source bank.
-        if(small)return paramId==F::TUNE_ATT?1.f:.5f;
         switch(paramId) {
+            case F::TUNE_ATT:return 1;
             case F::ZOOM_PARAM:return 0;
             case F::ROUGH_PARAM:return .68f;
             case F::SMOOTH_PARAM:return .25f;
-            case F::TUNE_PARAM:return 21.f/24;
-            case F::OCTAVE_PARAM:return 3.f/8;
             case F::GLIDE_PARAM:return fractal::glideNormalized(.02);
             case F::LEVEL_PARAM:return 42.f/57;
             case F::POSITION_SLEW_PARAM:return .016f;
@@ -136,6 +134,8 @@ struct Dial : app::Knob {
     }
 };
 void DialPainter::draw(const DrawArgs& a) {owner->paint(a);Widget::draw(a);}
+// The paired MORPH X and Y knobs are a size down from the main knobs.
+struct MorphDial : Dial {MorphDial(){box.size=mm2px(Vec(8,8));}};
 struct FineDial : Dial {FineDial(){small=true;box.size=mm2px(Vec(6,6));}};
 // PortWidget retains native cable interaction and context menus.
 struct Jack : app::PortWidget {
@@ -183,11 +183,77 @@ struct ValueReadout : app::ParamWidget {
         textAt(vg,box.size.x/px(2),box.size.y/px(2),cached,size,corner>=0?ink():color,NVG_ALIGN_CENTER,Typeface::Number);
         nvgRestore(vg);Widget::draw(a);
     }
+    // Seeds: drag up/down or hover and press Up/Down to step through
+    // neighbouring seeds (Shift = steps of 100). A click without movement
+    // still opens exact text entry, like the other readouts.
+    bool seedDrag=false,seedMoved=false;float seedTravel=0;uint32_t seedBefore=0;
+    static constexpr float PIXELS_PER_STEP=4;
+    uint32_t seedNow(F* m) {uint32_t p=m->pendingSeeds[corner].load();return p?p:m->exactSeeds[corner].load();}
+    bool nudgeSeed(F* m,long long steps) {
+        const long long before=seedNow(m);
+        const long long next=std::max(1LL,std::min(static_cast<long long>(F::MAX_EXACT_SEED),before+steps));
+        if(next==before)return false;
+        m->pendingSeeds[corner].store(static_cast<uint32_t>(next));return true;
+    }
+    void recordSeed(F* m,uint32_t before) {
+        const uint32_t now=seedNow(m);
+        if(now==before || !APP->history)return;
+        auto* h=new history::ParamChange;h->name="change seed";h->moduleId=m->id;h->paramId=paramId;
+        h->oldValue=static_cast<float>(before);h->newValue=static_cast<float>(now);APP->history->push(h);
+    }
     void onButton(const event::Button& e) override {
         if(module && e.button==GLFW_MOUSE_BUTTON_LEFT && e.action==GLFW_PRESS) {
-            createContextMenu();e.consume(this);return;
+            if(corner<0)createContextMenu();
+            e.consume(this);return;
         }
         ParamWidget::onButton(e);
+    }
+    void onDragStart(const event::DragStart& e) override {
+        auto* m=dynamic_cast<F*>(module);
+        if(m && corner>=0 && e.button==GLFW_MOUSE_BUTTON_LEFT) {
+            seedDrag=true;seedMoved=false;seedTravel=0;seedBefore=seedNow(m);return;
+        }
+        ParamWidget::onDragStart(e);
+    }
+    void onDragMove(const event::DragMove& e) override {
+        auto* m=dynamic_cast<F*>(module);
+        if(!m || !seedDrag){ParamWidget::onDragMove(e);return;}
+        seedTravel-=e.mouseDelta.y;
+        const long long steps=static_cast<long long>(seedTravel/PIXELS_PER_STEP);
+        if(!steps)return;
+        seedTravel-=steps*PIXELS_PER_STEP;seedMoved=true;
+        nudgeSeed(m,steps*((APP->window->getMods()&GLFW_MOD_SHIFT)?100:1));
+    }
+    void onDragEnd(const event::DragEnd& e) override {
+        auto* m=dynamic_cast<F*>(module);
+        if(!m || !seedDrag){ParamWidget::onDragEnd(e);return;}
+        seedDrag=false;
+        if(seedMoved)recordSeed(m,seedBefore);else createContextMenu();
+    }
+    // Rack 2.6 scrolls the rack with the arrow keys before hovered widgets
+    // see them, but the selected widget is asked first. So a seed readout
+    // takes key focus while the mouse is over it, unless a text field has it.
+    void onEnter(const event::Enter& e) override {
+        ParamWidget::onEnter(e);
+        if(module && corner>=0 && !dynamic_cast<ui::TextField*>(APP->event->getSelectedWidget()))
+            APP->event->setSelectedWidget(this);
+    }
+    void onLeave(const event::Leave& e) override {
+        ParamWidget::onLeave(e);
+        if(corner>=0 && !seedDrag && APP->event->getSelectedWidget()==this)APP->event->setSelectedWidget(nullptr);
+    }
+    void onSelectKey(const event::SelectKey& e) override {
+        auto* m=dynamic_cast<F*>(module);
+        if(m && corner>=0 && (e.key==GLFW_KEY_UP || e.key==GLFW_KEY_DOWN)) {
+            if(e.action==GLFW_PRESS || e.action==GLFW_REPEAT) {
+                const uint32_t before=seedNow(m);
+                nudgeSeed(m,(e.key==GLFW_KEY_UP?1:-1)*((e.mods&GLFW_MOD_SHIFT)?100:1));
+                // One undo step per key press; holding the key extends that step.
+                if(e.action==GLFW_PRESS)recordSeed(m,before);
+            }
+            e.consume(this);return;
+        }
+        ParamWidget::onSelectKey(e);
     }
 };
 struct TextSwitch : app::Switch {
@@ -465,7 +531,7 @@ void ScopePainter::draw(const DrawArgs& a) {
 
 void exportTones(F* m) {
     char* path=osdialog_file(OSDIALOG_SAVE,nullptr,"Fractolian-tones.json",nullptr);if(!path)return;
-    json_t* root=m->dataToJson();int result=json_dump_file(root,path,JSON_INDENT(2)|JSON_ENSURE_ASCII);json_decref(root);std::free(path);
+    json_t* root=m->dataToJson();json_object_del(root,"engine");int result=json_dump_file(root,path,JSON_INDENT(2)|JSON_ENSURE_ASCII);json_decref(root);std::free(path);
     if(result)osdialog_message(OSDIALOG_WARNING,OSDIALOG_OK,"Could not write the tone file. Choose a writable folder.");
 }
 void importTones(F* m) {
@@ -478,15 +544,42 @@ void importTones(F* m) {
     bool ok=m->queueImport(root);json_decref(root);
     if(!ok)osdialog_message(OSDIALOG_WARNING,OSDIALOG_OK,"This file is not a supported Fractolian tone library, contains invalid data, or another import is pending.");
 }
-struct BankNameField : ui::TextField {
-    F* module=nullptr;int index=0;
-    void onChange(const event::Change& e) override {TextField::onChange(e);if(module)module->setBankName(index,text);}
+// Preset names are saved with the patch, Rack presets and tone files.
+struct NameField : ui::TextField {
+    F* module=nullptr;int index=0;bool focus=false;
+    void step() override {
+        // Rack selects the clicked widget after the press, so take focus here.
+        if(focus){focus=false;APP->event->setSelectedWidget(this);selectAll();}
+        TextField::step();
+    }
+    void onChange(const event::Change& e) override {
+        TextField::onChange(e);
+        if(!module)return;
+        module->setBankName(index,text);
+    }
+    void onSelectKey(const event::SelectKey& e) override {
+        if(e.action==GLFW_PRESS && (e.key==GLFW_KEY_ENTER || e.key==GLFW_KEY_KP_ENTER)) {
+            if(auto* overlay=getAncestorOfType<ui::MenuOverlay>())overlay->requestDelete();
+            e.consume(this);return;
+        }
+        TextField::onSelectKey(e);
+    }
 };
-void addBankOptions(ui::Menu* menu,F* m) {
+NameField* addNameField(ui::Menu* menu,F* m,int index,bool focus) {
+    menu->addChild(createMenuLabel(string::f("Name of preset %02d",index+1)));
+    auto* field=new NameField;field->module=m;field->index=index;field->focus=focus;
+    field->box.size=Vec(250,25);field->text=m->bankName(index);field->placeholder="Enter a name";
+    menu->addChild(field);return field;
+}
+std::string toneLabel(F* m,int index) {
+    const std::string name=m->bankName(index);
+    return string::f("%02d · ",index+1)+(name.empty()?(m->memories.occupied[index].load()?"Saved tone":"Empty"):name);
+}
+void addBankOptions(ui::Menu* menu,F* m,bool rename=true) {
+    // Rename the selected preset right where it is picked.
+    if(rename){addNameField(menu,m,m->selectedSlot(),false);menu->addChild(new MenuSeparator);}
     for(int i=0;i<16;++i) {
-        std::string name=m->bankName(i);bool occupied=m->memories.occupied[i].load();
-        std::string label=string::f("%02d  ",i+1)+(name.empty()?(occupied?"Saved tone":"Empty"):name);
-        menu->addChild(createCheckMenuItem(label,"",[m,i]{return m->selectedSlot()==i;},[m,i]{float old=m->params[F::SLOT_PARAM].getValue();m->getParamQuantity(F::SLOT_PARAM)->setValue(i);recordParam(m,F::SLOT_PARAM,old,"select fractal bank");}));
+        menu->addChild(createCheckMenuItem(toneLabel(m,i),"",[m,i]{return m->selectedSlot()==i;},[m,i]{float old=m->params[F::SLOT_PARAM].getValue();m->getParamQuantity(F::SLOT_PARAM)->setValue(i);recordParam(m,F::SLOT_PARAM,old,"select preset");}));
     }
     menu->addChild(new MenuSeparator);
     menu->addChild(createMenuItem("Export all tones…","",[m]{exportTones(m);}));
@@ -496,7 +589,7 @@ struct BankPicker : app::ParamWidget {
     std::string cached="01 · Empty";int ticks=0;
     BankPicker(){box.size=mm2px(Vec(39,7));}
     void step() override {
-        if(auto* m=dynamic_cast<F*>(module))if((ticks++&3)==0){int slot=m->selectedSlot();std::string name=m->bankName(slot);bool saved=m->memories.occupied[slot].load();cached=string::f("%02d · ",slot+1)+(name.empty()?(saved?"Saved tone":"Empty"):name);}
+        if(auto* m=dynamic_cast<F*>(module))if((ticks++&3)==0)cached=toneLabel(m,m->selectedSlot());
         ParamWidget::step();
     }
     void draw(const DrawArgs& a) override {
@@ -523,12 +616,16 @@ struct Face : widget::Widget {
         textAt(vg,138.0,4.6,"28 HP",9.8f,muted(),NVG_ALIGN_RIGHT);
         textAt(vg,2,11.5,"X / Y",10,muted(),NVG_ALIGN_LEFT);
         for(int i=0;i<4;++i){float left=fractal::panel::seedLeft(i);textAt(vg,left+2,13.5,std::string(1,char('A'+i)),11,accent(i));textAt(vg,left+12.05,13.5,"TRG",7.7f,muted());}
+        using namespace fractal::panel;
         for(int i=0;i<12;++i) {
-            float x=fractal::panel::controlX(i);
-            textAt(vg,x,fractal::panel::titleY(i),labels[i],11.3f,ink());
-            textAt(vg,x-6,fractal::panel::legendY(i),attText[i],10.3f,muted(),NVG_ALIGN_CENTER,Typeface::Number);
-            textAt(vg,x+6,fractal::panel::legendY(i),i==6?"1V/OCT":"CV",9.5f,ink());
+            const int c=cell(i);if(c<0)continue;
+            float x=controlX(c);
+            textAt(vg,x,titleY(c),labels[i],11.3f,i<2?controlColor(i):ink());
+            textAt(vg,x-MOD_DX,legendY(c),attText[i],10.3f,muted(),NVG_ALIGN_CENTER,Typeface::Number);
+            textAt(vg,x+MOD_DX,legendY(c),i==6?"1V/OCT":"CV",9.5f,ink());
         }
+        textAt(vg,MORPH_X,titleY(0),"MORPH",11.3f,ink());
+        for(int i=2;i<4;++i)textAt(vg,controlX(cell(i))+SLEW_DX,mainY(cell(i))+SLEW_LABEL_DY,"SLEW",7.7f,muted());
         textAt(vg,2,122,"BANK",9.5f,muted(),NVG_ALIGN_LEFT);
         int channels=module?module->liveChannels.load():1;
         textAt(vg,111,122,string::f("%d ch",channels),9.2f,muted());
@@ -536,6 +633,23 @@ struct Face : widget::Widget {
         Widget::draw(a);
     }
 };
+// Quality against CPU. These are saved with the patch, not with tones.
+void addEngineOptions(Menu* menu,F* m) {
+    const bool full=m->engineOversampling.load()>=fractal::live::OVERSAMPLE&&!m->engineGlide.load();
+    menu->addChild(createSubmenuItem("Engine quality",full?"Full":"Lower CPU",[m](Menu* sub){
+        sub->addChild(createMenuLabel("Oversampling"));
+        sub->addChild(createCheckMenuItem("2x","best",[m]{return m->engineOversampling.load()>=fractal::live::OVERSAMPLE;},
+            [m]{m->engineOversampling.store(fractal::live::OVERSAMPLE);}));
+        sub->addChild(createCheckMenuItem("Off","about 40% less CPU",[m]{return m->engineOversampling.load()<fractal::live::OVERSAMPLE;},
+            [m]{m->engineOversampling.store(1);}));
+        sub->addChild(new MenuSeparator);
+        sub->addChild(createMenuLabel("Moving controls"));
+        sub->addChild(createCheckMenuItem("Follow on every sample","best",[m]{return !m->engineGlide.load();},
+            [m]{m->engineGlide.store(0);}));
+        sub->addChild(createCheckMenuItem("Glide between updates","20 to 40% less CPU while zoom or position move",[m]{return m->engineGlide.load()!=0;},
+            [m]{m->engineGlide.store(1);}));
+    }));
+}
 struct FractalXYWidget : ModuleWidget {
     ScopePair* scopes=nullptr;
     explicit FractalXYWidget(F* m) {
@@ -555,12 +669,24 @@ struct FractalXYWidget : ModuleWidget {
         }
         scopes=new ScopePair;scopes->module=m;scopes->box.pos=mm2px(Vec(58,33));addChild(scopes);
         for(int i=0;i<12;++i) {
-            float x=fractal::panel::controlX(i),y=fractal::panel::modulationY(i);
-            auto* knob=createParamCentered<Dial>(mm2px(Vec(x,fractal::panel::mainY(i))),m,controls[i]);knob->color=controlColor(i);addParam(knob);
-            auto* value=createParamCentered<ValueReadout>(mm2px(Vec(x,fractal::panel::readoutY(i))),m,controls[i]);value->control=i;value->color=controlColor(i);addParam(value);
-            addParam(createParamCentered<FineDial>(mm2px(Vec(x-6,y)),m,attenuators[i]));
-            addInput(createInputCentered<Jack>(mm2px(Vec(x+6,y)),m,inputs[i]));
+            const int c=fractal::panel::cell(i);if(c<0)continue;
+            float x=fractal::panel::controlX(c),y=fractal::panel::modulationY(c);
+            const Vec at=mm2px(Vec(x,fractal::panel::mainY(c)));
+            Dial* knob=i<2?static_cast<Dial*>(createParamCentered<MorphDial>(at,m,controls[i])):createParamCentered<Dial>(at,m,controls[i]);
+            knob->color=controlColor(i);addParam(knob);
+            auto* value=createParamCentered<ValueReadout>(mm2px(Vec(x,fractal::panel::readoutY(c))),m,controls[i]);value->control=i;value->color=controlColor(i);addParam(value);
+            addParam(createParamCentered<FineDial>(mm2px(Vec(x-fractal::panel::MOD_DX,y)),m,attenuators[i]));
+            addInput(createInputCentered<Jack>(mm2px(Vec(x+fractal::panel::MOD_DX,y)),m,inputs[i]));
         }
+        // Slew times are small knobs beside the Zoom and Position knobs. Their
+        // CV inputs and attenuverters keep their IDs but have no panel controls.
+        const int slews[][2]={{2,F::ZOOM_SLEW_PARAM},{3,F::POSITION_SLEW_PARAM}};
+        for(const auto& slew:slews) {
+            const int c=fractal::panel::cell(slew[0]);
+            addParam(createParamCentered<FineDial>(mm2px(Vec(fractal::panel::controlX(c)+fractal::panel::SLEW_DX,
+                fractal::panel::mainY(c)+fractal::panel::SLEW_DY)),m,slew[1]));
+        }
+
         addParam(createParam<BankPicker>(mm2px(Vec(12,118.5)),m,F::SLOT_PARAM));
         auto* store=createParam<TextSwitch>(mm2px(Vec(52.5,118.5)),m,F::STORE_PARAM);store->momentary=true;store->label="STORE";store->box.size=mm2px(Vec(16,7));addParam(store);
         auto* recall=createParam<TextSwitch>(mm2px(Vec(70,118.5)),m,F::RECALL_PARAM);recall->momentary=true;recall->label="RECALL";recall->box.size=mm2px(Vec(18,7));addParam(recall);
@@ -580,11 +706,11 @@ struct FractalXYWidget : ModuleWidget {
     void appendContextMenu(Menu* menu) override {
         auto* m=dynamic_cast<F*>(module);if(!m)return;
         menu->addChild(new MenuSeparator);menu->addChild(createMenuLabel("Fractolian · complete tone memory"));
-        int index=m->selectedSlot();menu->addChild(createMenuLabel(string::f("Name bank %02d",index+1)));
-        auto* name=new BankNameField;name->index=index;name->box.size=Vec(250,25);name->text=m->bankName(index);name->placeholder="Enter a name";name->module=m;menu->addChild(name);
-        menu->addChild(createMenuItem("Store current tone","",[m,index]{m->uiStore.store(index);}));
-        menu->addChild(createMenuItem("Recall selected tone","",[m,index]{m->uiRecall.store(index);},!m->memories.occupied[index].load()));
-        menu->addChild(createSubmenuItem("Select bank…","",[m](Menu* sub){addBankOptions(sub,m);}));
+        int index=m->selectedSlot();
+        addNameField(menu,m,index,false);
+        menu->addChild(createMenuItem("Store current tone in selected preset","",[m,index]{m->uiStore.store(index);}));
+        menu->addChild(createMenuItem("Recall selected preset","",[m,index]{m->uiRecall.store(index);},!m->memories.occupied[index].load()));
+        menu->addChild(createSubmenuItem("Select preset…","",[m](Menu* sub){addBankOptions(sub,m,false);}));
         menu->addChild(createMenuItem("Export all tones…","",[m]{exportTones(m);}));
         menu->addChild(createMenuItem("Import tone file…","",[m]{importTones(m);}));
         menu->addChild(new MenuSeparator);
@@ -599,8 +725,11 @@ struct FractalXYWidget : ModuleWidget {
             sub->addChild(createCheckMenuItem("Automatic from connected poly CV","",[m]{return m->forcedChannels.load()==0;},[m]{m->forcedChannels.store(0);}));
             for(int n=1;n<=16;++n)sub->addChild(createCheckMenuItem(std::to_string(n)+(n==1?" voice":" voices"),"",[m,n]{return m->forcedChannels.load()==n;},[m,n]{m->forcedChannels.store(n);}));
         }));
+        addEngineOptions(menu,m);
         menu->addChild(createMenuLabel("Output scope follows channel 1, including CV and filters."));
         menu->addChild(createMenuLabel("Click a readout for exact entry; Shift-drag for fine control."));
+        menu->addChild(createMenuLabel("Seeds: drag or hover and press Up/Down to step; Shift steps by 100."));
+        menu->addChild(createMenuLabel("Initialize resets the playing tone and keeps the 16 stored tones."));
         menu->addChild(createMenuLabel("Roughness and source seeds are shared across voices."));
         menu->addChild(createMenuLabel("No internal LFO."));
     }
