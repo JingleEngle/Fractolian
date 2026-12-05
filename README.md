@@ -7,14 +7,15 @@ Fractolian is a 24 HP oscillator with up to 16 voices. Blend four seeded fractal
 ## Downloads
 
 <!-- downloads:start -->
-Latest version: **2.5.3**
+Latest version: **2.5.4**
 
-- [Windows](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.3-win-x64.vcvplugin)
-- [Mac with Apple Silicon (M1 or newer)](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.3-mac-arm64.vcvplugin)
-- [Mac with an Intel processor](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.3-mac-x64.vcvplugin)
+- [Windows](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.4-win-x64.vcvplugin)
+- [Mac with Apple Silicon (M1 or newer)](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.4-mac-arm64.vcvplugin)
+- [Mac with an Intel processor](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.4-mac-x64.vcvplugin)
 
 Earlier versions, in case you need to go back:
 
+- 2.5.3: [Windows](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.3-win-x64.vcvplugin), [Mac with Apple Silicon (M1 or newer)](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.3-mac-arm64.vcvplugin), [Mac with an Intel processor](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.3-mac-x64.vcvplugin)
 - 2.5.2: [Windows](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.2-win-x64.vcvplugin), [Mac with Apple Silicon (M1 or newer)](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.2-mac-arm64.vcvplugin), [Mac with an Intel processor](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.2-mac-x64.vcvplugin)
 - 2.5.1: [Windows](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.1-win-x64.vcvplugin), [Mac with Apple Silicon (M1 or newer)](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.1-mac-arm64.vcvplugin), [Mac with an Intel processor](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.1-mac-x64.vcvplugin)
 - 2.5.0: [Windows](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.0-win-x64.vcvplugin), [Mac with Apple Silicon (M1 or newer)](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.0-mac-arm64.vcvplugin), [Mac with an Intel processor](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.5.0-mac-x64.vcvplugin)
