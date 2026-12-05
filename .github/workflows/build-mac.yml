@@ -1,6 +1,7 @@
 name: Build Fractolian for macOS
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     paths:
       - '.github/workflows/build-mac.yml'

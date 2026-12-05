@@ -1,6 +1,7 @@
 name: Build Windows Rack module
 on:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -29,8 +30,16 @@ jobs:
         shell: msys2 {0}
         run: |
           set -euo pipefail
+          slug=$(jq -er .slug plugin.json)
+          version=$(jq -er .version plugin.json)
           make -j2 RACK_DIR="$PWD/.sdk/Rack-SDK" dist
-          test -n "$(find dist -name '*.vcvplugin' -print -quit)"
+          package="dist/$slug-$version-win-x64.vcvplugin"
+          mkdir .check
+          zstd -dc "$package" | tar -xf - -C .check
+          test -s ".check/$slug/plugin.dll"
+          cmp plugin.json ".check/$slug/plugin.json"
+          cmp res/FractalXY.svg ".check/$slug/res/FractalXY.svg"
+          mv "$package" "dist/Fractolian-$version-win-x64.vcvplugin"
       - uses: actions/upload-artifact@v4
         with:
           name: Fractolian-Windows-x64
