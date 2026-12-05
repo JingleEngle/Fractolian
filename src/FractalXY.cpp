@@ -21,7 +21,7 @@ const int attenuators[]={F::X_ATT,F::Y_ATT,F::ZOOM_ATT,F::POSITION_ATT,F::ROUGH_
     F::TUNE_ATT,F::OCTAVE_ATT,F::GLIDE_ATT,F::LEVEL_ATT,F::POSITION_SLEW_ATT,F::ZOOM_SLEW_ATT};
 const int inputs[]={F::X_INPUT,F::Y_INPUT,F::ZOOM_INPUT,F::POSITION_INPUT,F::ROUGH_INPUT,F::SMOOTH_INPUT,
     F::PITCH_INPUT,F::OCTAVE_INPUT,F::GLIDE_INPUT,F::LEVEL_INPUT,F::POSITION_SLEW_INPUT,F::ZOOM_SLEW_INPUT};
-const char* labels[]={"X","Y","ZOOM","POSITION","ROUGHNESS","SMOOTHING",
+const char* labels[]={"MORPH X","MORPH Y","ZOOM","POSITION","ROUGHNESS","SMOOTHING",
     "TUNE","OCTAVE","GLIDE","LEVEL","POS SLEW","ZOOM SLEW"};
 
 enum class Typeface { Label, Number };
@@ -40,6 +40,15 @@ void textAt(NVGcontext* vg,float x,float y,const std::string& s,float size=10,NV
     nvgFontFaceId(vg,font->handle);nvgFontSize(vg,size);
     nvgTextAlign(vg,align|NVG_ALIGN_MIDDLE);nvgFillColor(vg,color);
     nvgText(vg,px(x),px(y),s.c_str(),nullptr);
+}
+// Like textAt, but shrinks the text to fit maxWidth (mm).
+void fitText(NVGcontext* vg,float x,float y,const std::string& s,float size,float maxWidth,NVGcolor color=ink(),int align=NVG_ALIGN_CENTER,Typeface face=Typeface::Label) {
+    auto font=panelFont(face);
+    if(!font)return;
+    nvgFontFaceId(vg,font->handle);nvgFontSize(vg,size);
+    const float width=nvgTextBounds(vg,0,0,s.c_str(),nullptr,nullptr);
+    if(width>px(maxWidth))size*=px(maxWidth)/width;
+    textAt(vg,x,y,s,size,color,align,face);
 }
 void boxFrame(NVGcontext* vg,float w,float h,NVGcolor border=nvgRGB(79,107,125),NVGcolor fill=nvgRGB(8,18,28)) {
     nvgBeginPath(vg);nvgRoundedRect(vg,.5f,.5f,w-1,h-1,1.3f);nvgFillColor(vg,fill);nvgFill(vg);
@@ -134,8 +143,7 @@ struct Dial : app::Knob {
     }
 };
 void DialPainter::draw(const DrawArgs& a) {owner->paint(a);Widget::draw(a);}
-// The paired MORPH X and Y knobs are a size down from the main knobs.
-struct MorphDial : Dial {MorphDial(){box.size=mm2px(Vec(8,8));}};
+struct SlewDial : Dial {SlewDial(){small=true;box.size=mm2px(Vec(4.8,4.8));}};
 struct FineDial : Dial {FineDial(){small=true;box.size=mm2px(Vec(6,6));}};
 // PortWidget retains native cable interaction and context menus.
 struct Jack : app::PortWidget {
@@ -155,7 +163,7 @@ struct OutputJack : Jack {OutputJack(){box.size=mm2px(Vec(7,7));}};
 struct ValueReadout : app::ParamWidget {
     int control=-1,corner=-1;NVGcolor color=cyan();std::string cached;
     double previous=std::numeric_limits<double>::quiet_NaN();
-    ValueReadout(){box.size=mm2px(Vec(fractal::panel::READOUT_W,fractal::panel::READOUT_H));}
+    ValueReadout(){box.size=mm2px(Vec(20,fractal::panel::READOUT_H));}
     void step() override {
         auto* m=dynamic_cast<F*>(module);double value=0;
         if(m) {
@@ -305,7 +313,7 @@ struct AlgorithmPicker : app::ParamWidget {
     void draw(const DrawArgs& a) override {
         auto* q=getParamQuantity();int choice=q?fractal::panel::algorithmIndex(q->getValue()):fractal::SeedSet().algorithms[corner];
         auto* vg=a.vg;boxFrame(vg,box.size.x,box.size.y);
-        textAt(vg,1.1,3.1,fractal::algorithmName(choice),9.4f,accent(corner),NVG_ALIGN_LEFT);
+        fitText(vg,1,box.size.y/px(2),fractal::algorithmName(choice),9.4f,box.size.x/px(1)-4.2,accent(corner),NVG_ALIGN_LEFT);
         nvgBeginPath(vg);nvgMoveTo(vg,box.size.x-7,box.size.y*.5f-1);nvgLineTo(vg,box.size.x-3,box.size.y*.5f-1);nvgLineTo(vg,box.size.x-5,box.size.y*.5f+2);nvgClosePath(vg);nvgFillColor(vg,accent(corner));nvgFill(vg);
         Widget::draw(a);
     }
@@ -443,9 +451,11 @@ struct ScopePair : widget::OpaqueWidget {
     OutputScope::Frame output;
     int voltsPerHalf=1;
     double lastUpdate=-1;
-    static float sourceWidth() { return px(30.3f); }
+    // SOURCE on top, OUTPUT below it, both the full width of the widget.
+    static float paneHeight() { return px(fractal::panel::SCOPE_H); }
+    float sourceWidth() const { return box.size.x; }
     ScopePair() {
-        box.size=mm2px(Vec(82.24,21.3));fb=new widget::FramebufferWidget;fb->box.size=box.size;addChild(fb);
+        box.size=mm2px(Vec(fractal::panel::SCOPE_W,2*fractal::panel::SCOPE_H+fractal::panel::SCOPE_GAP));fb=new widget::FramebufferWidget;fb->box.size=box.size;addChild(fb);
         auto* p=new ScopePainter;p->owner=this;p->box.size=box.size;fb->addChild(p);
     }
     void draw(const DrawArgs& a) override {
@@ -488,7 +498,7 @@ struct ScopePair : widget::OpaqueWidget {
         OpaqueWidget::step();
     }
     void onButton(const event::Button& e) override {
-        if(module&&e.button==GLFW_MOUSE_BUTTON_LEFT&&e.action==GLFW_PRESS&&e.pos.x<sourceWidth()&&e.pos.y>px(4.5)) {
+        if(module&&e.button==GLFW_MOUSE_BUTTON_LEFT&&e.action==GLFW_PRESS&&e.pos.y>px(4.5)&&e.pos.y<paneHeight()) {
             oldPosition=module->params[F::POSITION_PARAM].getValue();dragging=true;
             if(!(e.mods&GLFW_MOD_SHIFT))module->getParamQuantity(F::POSITION_PARAM)->setValue(fractal::safe(e.pos.x/sourceWidth(),0,1,.5));
             e.consume(this);return;
@@ -504,11 +514,10 @@ struct ScopePair : widget::OpaqueWidget {
     void onDragEnd(const event::DragEnd& e) override {if(dragging&&module)recordParam(module,F::POSITION_PARAM,oldPosition,"move fractal position");dragging=false;OpaqueWidget::onDragEnd(e);}
 };
 void ScopePainter::draw(const DrawArgs& a) {
-    auto* vg=a.vg;float gap=px(1.2f),h=box.size.y,top=px(4.4f),waveH=h-top-1;
+    auto* vg=a.vg;float gap=px(fractal::panel::SCOPE_GAP),h=ScopePair::paneHeight(),top=px(4.4f),waveH=h-top-1;
     for(int k=0;k<2;++k) {
-        const float left=k?ScopePair::sourceWidth()+gap:0;
-        const float w=k?box.size.x-left:ScopePair::sourceWidth();
-        nvgSave(vg);nvgTranslate(vg,left,0);boxFrame(vg,w,h);
+        const float w=box.size.x;
+        nvgSave(vg);nvgTranslate(vg,0,k?h+gap:0);boxFrame(vg,w,h);
         textAt(vg,1,2.3,k?"OUTPUT":"SOURCE",9.1f,muted(),NVG_ALIGN_LEFT);
         const double z=owner->state[3]>=0?std::exp2(owner->state[3]):1;
         textAt(vg,w/px(1)-1,2.3,k?(owner->module?string::f("CH 1   ±%d V",owner->voltsPerHalf):"CH 1"):fractal::panel::fixed(z,2)+"x",8.3f,orange(),NVG_ALIGN_RIGHT);
@@ -612,24 +621,22 @@ struct Face : widget::Widget {
     }
     void draw(const DrawArgs& a) override {
         auto* vg=a.vg;
-        textAt(vg,4,4.6,"JINGLEENGLE",10,orange(),NVG_ALIGN_LEFT);
-        textAt(vg,138.0,4.6,"28 HP",9.8f,muted(),NVG_ALIGN_RIGHT);
-        textAt(vg,2,11.5,"X / Y",10,muted(),NVG_ALIGN_LEFT);
-        for(int i=0;i<4;++i){float left=fractal::panel::seedLeft(i);textAt(vg,left+2,13.5,std::string(1,char('A'+i)),11,accent(i));textAt(vg,left+12.05,13.5,"TRG",7.7f,muted());}
         using namespace fractal::panel;
+        textAt(vg,11.5,4.6,"JINGLEENGLE",9.4f,orange(),NVG_ALIGN_LEFT);
+        textAt(vg,WIDTH_MM-11.5,4.6,"24 HP",9.4f,muted(),NVG_ALIGN_RIGHT);
+        for(int i=0;i<4;++i)textAt(vg,5.6,seedY(i),std::string(1,char('A'+i)),13,accent(i));
         for(int i=0;i<12;++i) {
-            const int c=cell(i);if(c<0)continue;
-            float x=controlX(c);
-            textAt(vg,x,titleY(c),labels[i],11.3f,i<2?controlColor(i):ink());
-            textAt(vg,x-MOD_DX,legendY(c),attText[i],10.3f,muted(),NVG_ALIGN_CENTER,Typeface::Number);
-            textAt(vg,x+MOD_DX,legendY(c),i==6?"1V/OCT":"CV",9.5f,ink());
+            if(!hasCell(i))continue;
+            const float x=cellX(i),dx=modDx(i);const bool narrow=dx<6;
+            fitText(vg,x,titleY(i),labels[i],11.3f,cellWidth(i)-3,i<2?controlColor(i):ink());
+            textAt(vg,x-dx,legendY(i),attText[i],narrow?8.f:10.3f,muted(),NVG_ALIGN_CENTER,Typeface::Number);
+            textAt(vg,x+dx,legendY(i),i==6?(narrow?"V/OCT":"1V/OCT"):"CV",narrow?7.4f:9.5f,ink());
+            if(hasSlew(i))textAt(vg,slewX(i),slewLabelY(i),"SLEW",6.4f,muted());
         }
-        textAt(vg,MORPH_X,titleY(0),"MORPH",11.3f,ink());
-        for(int i=2;i<4;++i)textAt(vg,controlX(cell(i))+SLEW_DX,mainY(cell(i))+SLEW_LABEL_DY,"SLEW",7.7f,muted());
-        textAt(vg,2,122,"BANK",9.5f,muted(),NVG_ALIGN_LEFT);
+        textAt(vg,3.4,122,"BANK",9.5f,muted(),NVG_ALIGN_LEFT);
         int channels=module?module->liveChannels.load():1;
-        textAt(vg,111,122,string::f("%d ch",channels),9.2f,muted());
-        textAt(vg,137,122,"OUT",9.2f,nvgRGB(7,27,37));
+        textAt(vg,OUT_X-7.5,122,string::f("%d ch",channels),9.2f,muted());
+        textAt(vg,OUT_X+13.6,122,"OUT",9.2f,nvgRGB(7,27,37));
         Widget::draw(a);
     }
 };
@@ -655,44 +662,45 @@ struct FractalXYWidget : ModuleWidget {
     explicit FractalXYWidget(F* m) {
         setModule(m);setPanel(createPanel(asset::plugin(pluginInstance,"res/FractalXY.svg")));
         auto* face=new Face;face->module=m;face->box.size=box.size;addChild(face);
-        auto* pad=new XYPad;pad->module=m;pad->box.pos=mm2px(Vec(2,15.5));pad->box.size=mm2px(Vec(54,38));addChild(pad);
-        auto* center=new ActionButton;center->label="Center";center->box.pos=mm2px(Vec(11,9.4));center->box.size=mm2px(Vec(11,5.3));
+        using namespace fractal::panel;
+        auto* pad=new XYPad;pad->module=m;pad->box.pos=mm2px(Vec(2,15.5));pad->box.size=mm2px(Vec(PAD_W,37.6));addChild(pad);
+        // Centre, Auto level and A/B share the strip above the pad.
+        const float strip=PAD_W-2,centerW=strip*11/43,levelW=strip*19/43,compareW=strip*13/43;
+        auto* center=new ActionButton;center->label="Center";center->box.pos=mm2px(Vec(2,9.4));center->box.size=mm2px(Vec(centerW,5.3));
         center->action=[m]{if(m){float x=m->params[F::X_PARAM].getValue(),y=m->params[F::Y_PARAM].getValue();m->getParamQuantity(F::X_PARAM)->setValue(.5);m->getParamQuantity(F::Y_PARAM)->setValue(.5);recordParam(m,F::X_PARAM,x,"center fractal X");recordParam(m,F::Y_PARAM,y,"center fractal Y");}};addChild(center);
-        auto* level=createParam<TextSwitch>(mm2px(Vec(23,9.4)),m,F::AUTO_LEVEL_PARAM);level->box.size=mm2px(Vec(19,5.3));level->checkbox=true;level->label="Auto level";addParam(level);
-        auto* compare=createParam<TextSwitch>(mm2px(Vec(43,9.4)),m,F::ZOOM_ENABLED_PARAM);compare->box.size=mm2px(Vec(13,5.3));compare->compare=true;compare->label="A/B 1x";compare->color=orange();addParam(compare);
+        auto* level=createParam<TextSwitch>(mm2px(Vec(3+centerW,9.4)),m,F::AUTO_LEVEL_PARAM);level->box.size=mm2px(Vec(levelW,5.3));level->checkbox=true;level->label="Auto level";addParam(level);
+        auto* compare=createParam<TextSwitch>(mm2px(Vec(4+centerW+levelW,9.4)),m,F::ZOOM_ENABLED_PARAM);compare->box.size=mm2px(Vec(compareW,5.3));compare->compare=true;compare->label="A/B 1x";compare->color=orange();addParam(compare);
+        // A, B, C, D: one row each under the pad.
         for(int i=0;i<4;++i) {
-            float left=fractal::panel::seedLeft(i);
-            auto* trigger=createParam<TextSwitch>(mm2px(Vec(left+4,10.6)),m,F::NEW_A+i);trigger->box.size=mm2px(Vec(5.3,5.7));trigger->label="↻";trigger->color=accent(i);trigger->momentary=true;addParam(trigger);
-            addInput(createInputCentered<TriggerJack>(mm2px(Vec(left+17.35,13.5)),m,F::NEW_A_INPUT+i));
-            auto* value=createParam<ValueReadout>(mm2px(Vec(left+.55,18)),m,F::SEED_A+i);value->corner=i;value->box.size=mm2px(Vec(18.8,5.5));addParam(value);
-            auto* algorithm=createParam<AlgorithmPicker>(mm2px(Vec(left+.55,24.3)),m,F::ALGO_A+i);algorithm->corner=i;addParam(algorithm);
+            const float y=seedY(i);
+            auto* trigger=createParam<TextSwitch>(mm2px(Vec(8.2,y-2.75)),m,F::NEW_A+i);trigger->box.size=mm2px(Vec(5,5.5));trigger->label="↻";trigger->color=accent(i);trigger->momentary=true;addParam(trigger);
+            addInput(createInputCentered<TriggerJack>(mm2px(Vec(16.9,y)),m,F::NEW_A_INPUT+i));
+            auto* value=createParam<ValueReadout>(mm2px(Vec(SEED_BOX_X,y-2.75)),m,F::SEED_A+i);value->corner=i;value->box.size=mm2px(Vec(SEED_BOX_W,5.5));addParam(value);
+            auto* algorithm=createParam<AlgorithmPicker>(mm2px(Vec(ALGO_BOX_X,y-2.75)),m,F::ALGO_A+i);algorithm->corner=i;algorithm->box.size=mm2px(Vec(ALGO_BOX_W,5.5));addParam(algorithm);
         }
-        scopes=new ScopePair;scopes->module=m;scopes->box.pos=mm2px(Vec(58,33));addChild(scopes);
+        scopes=new ScopePair;scopes->module=m;scopes->box.pos=mm2px(Vec(SCOPE_X,9.6));addChild(scopes);
         for(int i=0;i<12;++i) {
-            const int c=fractal::panel::cell(i);if(c<0)continue;
-            float x=fractal::panel::controlX(c),y=fractal::panel::modulationY(c);
-            const Vec at=mm2px(Vec(x,fractal::panel::mainY(c)));
-            Dial* knob=i<2?static_cast<Dial*>(createParamCentered<MorphDial>(at,m,controls[i])):createParamCentered<Dial>(at,m,controls[i]);
-            knob->color=controlColor(i);addParam(knob);
-            auto* value=createParamCentered<ValueReadout>(mm2px(Vec(x,fractal::panel::readoutY(c))),m,controls[i]);value->control=i;value->color=controlColor(i);addParam(value);
-            addParam(createParamCentered<FineDial>(mm2px(Vec(x-fractal::panel::MOD_DX,y)),m,attenuators[i]));
-            addInput(createInputCentered<Jack>(mm2px(Vec(x+fractal::panel::MOD_DX,y)),m,inputs[i]));
+            if(!hasCell(i))continue;
+            const float x=cellX(i),y=modulationY(i),dx=modDx(i);
+            auto* knob=createParamCentered<Dial>(mm2px(Vec(controlX(i),mainY(i))),m,controls[i]);knob->color=controlColor(i);addParam(knob);
+            auto* value=createParam<ValueReadout>(mm2px(Vec(x-readoutWidth(i)*.5,readoutY(i)-READOUT_H*.5)),m,controls[i]);
+            value->box.size=mm2px(Vec(readoutWidth(i),READOUT_H));value->control=i;value->color=controlColor(i);addParam(value);
+            addParam(createParamCentered<FineDial>(mm2px(Vec(x-dx,y)),m,attenuators[i]));
+            addInput(createInputCentered<Jack>(mm2px(Vec(x+dx,y)),m,inputs[i]));
         }
         // Slew times are small knobs beside the Zoom and Position knobs. Their
         // CV inputs and attenuverters keep their IDs but have no panel controls.
         const int slews[][2]={{2,F::ZOOM_SLEW_PARAM},{3,F::POSITION_SLEW_PARAM}};
-        for(const auto& slew:slews) {
-            const int c=fractal::panel::cell(slew[0]);
-            addParam(createParamCentered<FineDial>(mm2px(Vec(fractal::panel::controlX(c)+fractal::panel::SLEW_DX,
-                fractal::panel::mainY(c)+fractal::panel::SLEW_DY)),m,slew[1]));
-        }
-
-        addParam(createParam<BankPicker>(mm2px(Vec(12,118.5)),m,F::SLOT_PARAM));
-        auto* store=createParam<TextSwitch>(mm2px(Vec(52.5,118.5)),m,F::STORE_PARAM);store->momentary=true;store->label="STORE";store->box.size=mm2px(Vec(16,7));addParam(store);
-        auto* recall=createParam<TextSwitch>(mm2px(Vec(70,118.5)),m,F::RECALL_PARAM);recall->momentary=true;recall->label="RECALL";recall->box.size=mm2px(Vec(18,7));addParam(recall);
-        addChild(createLightCentered<TinyLight<YellowLight>>(mm2px(Vec(94,122)),m,F::BUSY_LIGHT));
-        addChild(createLightCentered<TinyLight<RedLight>>(mm2px(Vec(99,122)),m,F::ERROR_LIGHT));
-        addOutput(createOutputCentered<OutputJack>(mm2px(Vec(129,122)),m,F::AUDIO_OUTPUT));
+        for(const auto& slew:slews)
+            addParam(createParamCentered<SlewDial>(mm2px(Vec(slewX(slew[0]),slewY(slew[0]))),m,slew[1]));
+        // Bottom strip, laid out leftwards from the output plate.
+        const float lights=OUT_X-18.7,recallX=lights-18.6,storeX=recallX-15.5;
+        auto* bank=createParam<BankPicker>(mm2px(Vec(12.3,118.5)),m,F::SLOT_PARAM);bank->box.size=mm2px(Vec(storeX-13.3,7));addParam(bank);
+        auto* store=createParam<TextSwitch>(mm2px(Vec(storeX,118.5)),m,F::STORE_PARAM);store->momentary=true;store->label="STORE";store->box.size=mm2px(Vec(14.5,7));addParam(store);
+        auto* recall=createParam<TextSwitch>(mm2px(Vec(recallX,118.5)),m,F::RECALL_PARAM);recall->momentary=true;recall->label="RECALL";recall->box.size=mm2px(Vec(16,7));addParam(recall);
+        addChild(createLightCentered<TinyLight<YellowLight>>(mm2px(Vec(lights,122)),m,F::BUSY_LIGHT));
+        addChild(createLightCentered<TinyLight<RedLight>>(mm2px(Vec(lights+3.2,122)),m,F::ERROR_LIGHT));
+        addOutput(createOutputCentered<OutputJack>(mm2px(Vec(OUT_X+6.2,122)),m,F::AUDIO_OUTPUT));
     }
     void onButton(const event::Button& e) override {
         if(e.button==GLFW_MOUSE_BUTTON_LEFT && e.pos.y>=px(8.4f)) {
