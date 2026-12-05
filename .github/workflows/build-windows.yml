@@ -17,7 +17,7 @@ jobs:
           update: true
           install: >-
             mingw-w64-x86_64-gcc
-            make curl tar unzip zip jq zstd
+            make curl tar unzip zip jq zstd diffutils
       - name: Get official Rack SDK
         shell: msys2 {0}
         run: |

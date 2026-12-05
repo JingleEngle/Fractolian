@@ -2,17 +2,15 @@
 
 VCV Fractal Oscillator by JingleEngle for VCV Rack 2.
 
-Fractolian 2.4.0 is a 28 HP oscillator with up to 16 voices. Blend four seeded fractal sources on the XY pad, choose from ten formulas, and save up to 16 tones. Connect a pitch cable to 1V/OCT and patch OUT to hear it.
+Fractolian is a 28 HP oscillator with up to 16 voices. Blend four seeded fractal sources on the XY pad, choose from ten formulas, and save up to 16 tones. Connect a pitch cable to 1V/OCT and patch OUT to hear it.
 
 ## Downloads
 
-Latest version, 2.4.0:
+<!-- downloads:start -->
+Latest version: **2.3.6**
 
-- [Windows](https://github.com/JingleEngle/Fractolian/releases/download/v2.4.0/Fractolian-2.4.0-win-x64.vcvplugin)
-- [Mac with Apple Silicon (M1 or newer)](https://github.com/JingleEngle/Fractolian/releases/download/v2.4.0/Fractolian-2.4.0-mac-arm64.vcvplugin)
-- [Mac with an Intel processor](https://github.com/JingleEngle/Fractolian/releases/download/v2.4.0/Fractolian-2.4.0-mac-x64.vcvplugin)
-
-Earlier versions stay on the [Releases page](https://github.com/JingleEngle/Fractolian/releases), in case you need to go back.
+- [Windows](https://raw.githubusercontent.com/JingleEngle/Fractolian/main/builds/Fractolian-2.3.6-win-x64.vcvplugin)
+<!-- downloads:end -->
 
 ## Install
 
@@ -33,7 +31,7 @@ make -j2 RACK_DIR=/absolute/path/to/Rack-SDK dist
 
 The installable `.vcvplugin` package appears in `dist/`. On macOS you can also run `Build Fractolian.command`. The macOS workflow in GitHub Actions builds separate packages for Apple Silicon and Intel Macs.
 
-The `Publish Fractolian release` workflow builds the Windows and both Mac packages and saves them as a draft release named after the version in `plugin.json`. Raise that version and the download links above first; the workflow stops if they do not match.
+The `Publish Fractolian downloads` workflow builds the Windows and both Mac packages. Run on `main`, it also saves them in `builds/` and rewrites the download links above for the version in `plugin.json`. Raise that version first; a published version is never overwritten.
 
 Existing patches use the plugin ID `JingleEngleFractal` and module ID `FractalXY`.
 
