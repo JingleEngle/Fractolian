@@ -464,7 +464,8 @@ struct ScopePair : widget::OpaqueWidget {
     }
     void step() override {
         const double now=system::getTime();
-        if(module && now-lastUpdate>=1./30.) {
+        // Redraws are throttled to the rate chosen in the right-click menu.
+        if(module && now-lastUpdate>=1./module->previewFps.load(std::memory_order_relaxed)) {
             lastUpdate=now;
             if(module->scope.read(output)) {
                 float peak=0;
@@ -540,7 +541,7 @@ void ScopePainter::draw(const DrawArgs& a) {
 
 void exportTones(F* m) {
     char* path=osdialog_file(OSDIALOG_SAVE,nullptr,"Fractolian-tones.json",nullptr);if(!path)return;
-    json_t* root=m->dataToJson();json_object_del(root,"engine");int result=json_dump_file(root,path,JSON_INDENT(2)|JSON_ENSURE_ASCII);json_decref(root);std::free(path);
+    json_t* root=m->dataToJson();json_object_del(root,"engine");json_object_del(root,"display");int result=json_dump_file(root,path,JSON_INDENT(2)|JSON_ENSURE_ASCII);json_decref(root);std::free(path);
     if(result)osdialog_message(OSDIALOG_WARNING,OSDIALOG_OK,"Could not write the tone file. Choose a writable folder.");
 }
 void importTones(F* m) {
@@ -657,6 +658,16 @@ void addEngineOptions(Menu* menu,F* m) {
             [m]{m->engineGlide.store(1);}));
     }));
 }
+// Drawing load against smoothness. Saved with the patch, not with tones.
+void addDisplayOptions(Menu* menu,F* m) {
+    const auto rate=[](int fps){return string::f("%d fps",fps);};
+    menu->addChild(createSubmenuItem("Waveshape preview",rate(m->previewFps.load()),[m,rate](Menu* sub){
+        sub->addChild(createCheckMenuItem(rate(F::PREVIEW_FPS),"smoothest",[m]{return m->previewFps.load()>=F::PREVIEW_FPS;},
+            [m]{m->previewFps.store(F::PREVIEW_FPS);}));
+        sub->addChild(createCheckMenuItem(rate(F::PREVIEW_LOW_FPS),"lighter drawing",[m]{return m->previewFps.load()<F::PREVIEW_FPS;},
+            [m]{m->previewFps.store(F::PREVIEW_LOW_FPS);}));
+    }));
+}
 struct FractalXYWidget : ModuleWidget {
     ScopePair* scopes=nullptr;
     explicit FractalXYWidget(F* m) {
@@ -734,6 +745,7 @@ struct FractalXYWidget : ModuleWidget {
             for(int n=1;n<=16;++n)sub->addChild(createCheckMenuItem(std::to_string(n)+(n==1?" voice":" voices"),"",[m,n]{return m->forcedChannels.load()==n;},[m,n]{m->forcedChannels.store(n);}));
         }));
         addEngineOptions(menu,m);
+        addDisplayOptions(menu,m);
         menu->addChild(createMenuLabel("Output scope follows channel 1, including CV and filters."));
         menu->addChild(createMenuLabel("Click a readout for exact entry; Shift-drag for fine control."));
         menu->addChild(createMenuLabel("Seeds: drag or hover and press Up/Down to step; Shift steps by 100."));
