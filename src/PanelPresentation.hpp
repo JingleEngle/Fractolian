@@ -1,5 +1,5 @@
 #pragma once
-// Host-independent geometry and formatting for the compact 28 HP native panel.
+// Host-independent geometry and formatting for the compact 24 HP native panel.
 #include "FractalCore.hpp"
 #include <iomanip>
 #include <locale>
@@ -7,41 +7,53 @@
 #include <string>
 
 namespace fractal { namespace panel {
-constexpr double WIDTH_MM = 142.24;
+constexpr double WIDTH_MM = 121.92;   // 24 HP
 constexpr double HEIGHT_MM = 128.5;
 constexpr int CONTROL_COUNT = 12;
-constexpr int COLUMNS = 5;
-constexpr double CELL_W = (WIDTH_MM - 4) / COLUMNS;
-constexpr double READOUT_W = 24;
+// Left column: XY pad, the four seed rows, then Morph X and Y.
+// Right column: source scope over output scope, then two rows of four
+// controls with Level bottom right above the output.
+constexpr double SPLIT = 48.77;
+constexpr double ROW0 = 54.7;         // top of the first control row
+constexpr double ROW_H = 30.9;
+constexpr double SEED_H = ROW_H / 4;  // one of the A, B, C, D rows
 constexpr double READOUT_H = 5.2;
 // Panel controls, in readout order: X, Y, Zoom, Position, Roughness,
 // Smoothing, Tune, Octave, Glide, Level, Position slew, Zoom slew.
-// Ten of them sit in two rows of five, with Level bottom right above the
-// output. Morph X and Y share one double-width MORPH section, pulled in
-// towards its centre. The two slews are small knobs beside the Zoom and
-// Position knobs, with no cell (-1).
-constexpr double MORPH_X = 2 + CELL_W;   // centre of the MORPH section
-constexpr double MORPH_DX = 12.6;        // X and Y knobs either side of it
-constexpr double MOD_DX = 7;             // attenuverter left, CV jack right
-inline int cell(int control) {
-    const int cells[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1, -1};
-    return control >= 0 && control < CONTROL_COUNT ? cells[control] : -1;
+// The two slews are small knobs inside the Zoom and Position cells.
+inline bool hasCell(int control) { return control >= 0 && control < 10; }
+inline bool hasSlew(int control) { return control == 2 || control == 3; }
+inline int rowOf(int control) { return control < 2 || control >= 6 ? 1 : 0; }
+inline double cellWidth(int control) { return control < 2 ? (SPLIT - 2) / 2 : (WIDTH_MM - 2 - SPLIT) / 4; }
+inline double cellLeft(int control) {
+    return control < 2 ? 2 + cellWidth(control) * control : SPLIT + cellWidth(control) * ((control - 2) % 4);
 }
-// The geometry helpers below take a cell index, 0..9.
-inline double controlX(int index) {
-    if (index < 2) return MORPH_X + (index ? MORPH_DX : -MORPH_DX);
-    return 2 + CELL_W * ((index % COLUMNS) + .5);
-}
-inline double titleY(int index) { return index < COLUMNS ? 57.3 : 88.3; }
-inline double mainY(int index) { return index < COLUMNS ? 64 : 95; }
-inline double readoutY(int index) { return index < COLUMNS ? 71.8 : 102.8; }
-inline double modulationY(int index) { return index < COLUMNS ? 81.9 : 112.9; }
-inline double legendY(int index) { return index < COLUMNS ? 77.1 : 108.1; }
-constexpr double SLEW_DX = 9.6;      // slew knob centre, right of its big knob
-constexpr double SLEW_DY = -.5;
-constexpr double SLEW_LABEL_DY = 3.7;
-inline double seedLeft(int corner) { return 58 + corner * 20.56; }
-inline double seedX(int corner) { return seedLeft(corner) + 10; }
+inline double cellTop(int control) { return ROW0 + ROW_H * rowOf(control); }
+inline double cellX(int control) { return cellLeft(control) + cellWidth(control) * .5; }
+// The big knob moves left in a cell that also holds a slew knob.
+inline double controlX(int control) { return cellX(control) - (hasSlew(control) ? 2.1 : 0); }
+inline double titleY(int control) { return cellTop(control) + 2.6; }
+inline double mainY(int control) { return cellTop(control) + 9.3; }
+inline double readoutY(int control) { return cellTop(control) + 17.1; }
+inline double legendY(int control) { return cellTop(control) + 22.4; }
+inline double modulationY(int control) { return cellTop(control) + 27.2; }
+inline double readoutWidth(int control) { return std::min(24., cellWidth(control) - 1.6); }
+// Attenuverter left and CV jack right of the cell centre.
+inline double modDx(int control) { return std::min(7., cellWidth(control) * .5 - 3.5); }
+inline double slewX(int control) { return cellX(control) + 6.2; }
+inline double slewY(int control) { return mainY(control) - 1.2; }
+inline double slewLabelY(int control) { return mainY(control) + 3; }
+inline double seedY(int corner) { return ROW0 + SEED_H * (corner + .5) + .2; }
+constexpr double SEED_BOX_X = 20.6;
+constexpr double SEED_BOX_W = 12.2;
+constexpr double ALGO_BOX_X = SEED_BOX_X + SEED_BOX_W + 1;
+constexpr double ALGO_BOX_W = SPLIT - 1.2 - ALGO_BOX_X;
+constexpr double PAD_W = SPLIT - 3.2;
+constexpr double SCOPE_X = SPLIT + 1.4;
+constexpr double SCOPE_W = WIDTH_MM - 2 - SCOPE_X;
+constexpr double SCOPE_H = 21.3;      // each of the two stacked scopes
+constexpr double SCOPE_GAP = 1.2;
+constexpr double OUT_X = WIDTH_MM - 20.4;   // left edge of the output plate
 inline int algorithmIndex(double value) {
     return static_cast<int>(std::llround(safe(value, 0, ALGORITHMS - 1)));
 }
