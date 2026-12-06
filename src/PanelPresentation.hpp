@@ -42,10 +42,16 @@ inline double readoutWidth(int control) { return std::min(24., cellWidth(control
 inline double modDx(int control) { return std::min(7., cellWidth(control) * .5 - 3.5); }
 inline double slewX(int control) { return cellX(control) + 6.2; }
 inline double slewY(int control) { return mainY(control) - 1.2; }
-inline double slewLabelY(int control) { return mainY(control) + 3; }
+// The SLEW label sits low, between this cell's big knob and the next cell's, where it has room at full size.
+inline double slewLabelX(int control) { return cellX(control) + 6.8; }
+inline double slewLabelY(int control) { return mainY(control) + 4; }
 inline double seedY(int corner) { return ROW0 + SEED_H * (corner + .5) + .2; }
-constexpr double SEED_BOX_X = 20.6;
-constexpr double SEED_BOX_W = 12.2;
+// Seed row, left to right: letter, new-seed button, trigger jack, seed (10 digits), algorithm.
+constexpr double SEED_BUTTON_X = 8.0;
+constexpr double SEED_BUTTON_W = 4.6;
+constexpr double SEED_JACK_X = 15.6;
+constexpr double SEED_BOX_X = 19.0;
+constexpr double SEED_BOX_W = 17.8;
 constexpr double ALGO_BOX_X = SEED_BOX_X + SEED_BOX_W + 1;
 constexpr double ALGO_BOX_W = SPLIT - 1.2 - ALGO_BOX_X;
 constexpr double PAD_W = SPLIT - 3.2;
