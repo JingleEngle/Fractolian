@@ -6,6 +6,8 @@ Fractolian is a 24 HP oscillator with up to 16 voices. Blend four seeded fractal
 
 New to Fractolian? [The Fractolian Companion](docs/manual.md) is the full user guide: every control, what the fourteen formulas are, CV ranges, presets, and tips for keeping CPU low.
 
+**Upgrading from 2.6.4 or earlier?** Fractolian's hidden plugin ID changed from `JingleEngleFractal` to `Fractolian` in 2.6.5. Delete the old `JingleEngleFractal` folder when you install, and fix older patches from Fractolian's right-click menu (**Patches from older versions**). Your Rack presets carry over by themselves. [Details in the manual](docs/manual.md#opening-patches-made-before-265).
+
 ## Downloads
 
 <!-- downloads:start -->
@@ -41,7 +43,7 @@ Earlier versions, in case you need to go back:
 1. Quit VCV Rack.
 2. Open Rack's user folder. In Rack this is **Help > Open user folder**, so it is easiest to do that just before quitting.
 3. Open the plugins folder inside it: `plugins-win-x64` on Windows, `plugins-mac-arm64` on an Apple Silicon Mac, `plugins-mac-x64` on an Intel Mac.
-4. If there is a `JingleEngleFractal` folder from an earlier version, delete it.
+4. If there is a `JingleEngleFractal` or `Fractolian` folder from an earlier version, delete it.
 5. Put the downloaded `.vcvplugin` file in the plugins folder. Do not unzip it.
 6. Start Rack. It unpacks the file by itself, and Fractolian appears in the module browser.
 
@@ -57,7 +59,7 @@ The installable `.vcvplugin` package appears in `dist/`. On macOS you can also r
 
 The `Publish Fractolian downloads` workflow builds the Windows and both Mac packages. Run on `main`, it also saves them in `builds/` and rewrites the download links above for the version in `plugin.json`. Raise that version first; a published version is never overwritten.
 
-Existing patches use the plugin ID `JingleEngleFractal` and module ID `FractalXY`.
+The plugin ID is `Fractolian` and the module ID is `FractalXY`. Before 2.6.5 the plugin ID was `JingleEngleFractal`, so Rack shows Fractolian as missing in older patches. To fix one, right-click any Fractolian and choose **Patches from older versions > Fix a patch made before 2.6.5…**: it saves a fixed copy beside the original. See [the manual](docs/manual.md#opening-patches-made-before-265).
 
 ## License
 

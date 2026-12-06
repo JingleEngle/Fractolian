@@ -584,6 +584,60 @@ void importTones(F* m) {
     bool ok=m->queueImport(root);json_decref(root);
     if(!ok)osdialog_message(OSDIALOG_WARNING,OSDIALOG_OK,"This file is not a supported Fractolian tone library, contains invalid data, or another import is pending.");
 }
+// Until 2.6.5 the plugin ID was "JingleEngleFractal". Rack finds a module in a
+// patch by plugin ID, so an older patch shows Fractolian as missing. This makes
+// a fixed copy of a patch file beside the original, which is never changed.
+// toOld=true does the reverse, for opening a new patch in 2.6.4 or earlier.
+const char* const OLD_PLUGIN_ID="JingleEngleFractal";
+void convertPatchFile(bool toOld) {
+    const std::string from=toOld?"Fractolian":OLD_PLUGIN_ID;
+    std::string dir=settings::lastPatchDirectory;
+    if(dir.empty()||!system::isDirectory(dir))dir=asset::user("patches");
+    osdialog_filters* filters=osdialog_filters_parse("VCV Rack patch (.vcv):vcv");
+    char* chosen=osdialog_file(OSDIALOG_OPEN,dir.c_str(),nullptr,filters);
+    osdialog_filters_free(filters);
+    if(!chosen)return;
+    const std::string path=chosen;std::free(chosen);
+    const std::string newId=toOld?OLD_PLUGIN_ID:"Fractolian";
+    const std::string outPath=system::join(system::getDirectory(path),
+        system::getStem(path)+(toOld?" (for Fractolian 2.6.4 or earlier).vcv":" (Fractolian 2.6.5).vcv"));
+    if(system::exists(outPath)) {
+        osdialog_message(OSDIALOG_WARNING,OSDIALOG_OK,("A fixed copy already exists:\n"+outPath).c_str());return;
+    }
+    const std::string work=system::join(system::getTempDirectory(),"fractolian-patch-"+std::to_string(random::u32()));
+    std::string problem;int changed=0;
+    try {
+        system::createDirectories(work);
+        // Rack 2 patches are compressed archives holding patch.json; Rack 1
+        // patches are plain JSON (they start with '{').
+        std::ifstream probe(path,std::ios::binary);char first=0;probe.get(first);probe.close();
+        const bool plainJson=first=='{';
+        const std::string jsonPath=plainJson?path:system::join(work,"patch.json");
+        if(!plainJson)system::unarchiveToDirectory(path,work);
+        json_error_t error;json_t* root=json_load_file(jsonPath.c_str(),0,&error);
+        if(!root)throw Exception("This file could not be read as a VCV Rack patch.");
+        json_t* modules=json_object_get(root,"modules");size_t i;json_t* mod;
+        json_array_foreach(modules,i,mod) {
+            json_t* plugin=json_object_get(mod,"plugin");
+            if(json_is_string(plugin)&&from==json_string_value(plugin)) {json_object_set_new(mod,"plugin",json_string(newId.c_str()));++changed;}
+        }
+        if(changed) {
+            const std::string outJson=plainJson?outPath:system::join(work,"patch.json");
+            if(json_dump_file(root,outJson.c_str(),JSON_INDENT(2)|JSON_REAL_PRECISION(9))!=0) {json_decref(root);throw Exception("Could not write the fixed patch.");}
+            if(!plainJson)system::archiveDirectory(outPath,work);
+        }
+        json_decref(root);
+    }catch(Exception& e) {problem=e.what();}
+    catch(...) {problem="This file could not be read as a VCV Rack patch.";}
+    system::removeRecursively(work);
+    if(!problem.empty()) {osdialog_message(OSDIALOG_WARNING,OSDIALOG_OK,problem.c_str());return;}
+    if(!changed) {
+        osdialog_message(OSDIALOG_INFO,OSDIALOG_OK,toOld?"This patch has no Fractolian 2.6.5 modules, so nothing needed changing."
+            :"This patch has no Fractolian modules from before 2.6.5, so nothing needed changing.");return;
+    }
+    osdialog_message(OSDIALOG_INFO,OSDIALOG_OK,(std::to_string(changed)+(changed==1?" Fractolian module":" Fractolian modules")+
+        " fixed. Open this copy with File > Open:\n"+outPath+"\n\nYour original file was not changed.").c_str());
+}
 // Preset names are saved with the patch, Rack presets and tone files.
 struct NameField : ui::TextField {
     F* module=nullptr;int index=0;bool focus=false;
@@ -782,6 +836,11 @@ struct FractalXYWidget : ModuleWidget {
         menu->addChild(createSubmenuItem("Select preset…","",[m](Menu* sub){addBankOptions(sub,m,false);}));
         menu->addChild(createMenuItem("Export all tones…","",[m]{exportTones(m);}));
         menu->addChild(createMenuItem("Import tone file…","",[m]{importTones(m);}));
+        menu->addChild(createSubmenuItem("Patches from older versions","",[](Menu* sub){
+            sub->addChild(createMenuLabel("Fixed copies are saved beside the original."));
+            sub->addChild(createMenuItem("Fix a patch made before 2.6.5…","",[]{convertPatchFile(false);}));
+            sub->addChild(createMenuItem("Make a copy for 2.6.4 or earlier…","",[]{convertPatchFile(true);}));
+        }));
         menu->addChild(new MenuSeparator);
         menu->addChild(createSubmenuItem("Position motion","",[m](Menu* sub){
             const char* names[]={"Scan","Bend","Crossfade"};

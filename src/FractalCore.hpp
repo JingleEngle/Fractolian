@@ -1,5 +1,5 @@
 #pragma once
-// Original synthesis code for JingleEngle Fractal XY.
+// Original synthesis code for Fractolian.
 // No Rack dependencies; the same implementation is used by the regression tests.
 #include <algorithm>
 #include <array>
