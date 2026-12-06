@@ -26,7 +26,7 @@ const char* labels[]={"MORPH X","MORPH Y","ZOOM","POSITION","ROUGH","SMOOTH",
 
 enum class Typeface { Label, Number };
 // Algorithm names short enough to read at full size in the seed rows (2.5.7).
-const char* const ALGORITHM_SHORT[]={"Mid","fBm","Ridg","Harm","Tent","Taka","Fibo","Brwn","Julia","Mand"};
+const char* const ALGORITHM_SHORT[]={"Mid","fBm","Ridged","Harm","Tent","Takagi","Fibo","Brown","Julia","Mandel"};
 static_assert(sizeof(ALGORITHM_SHORT)/sizeof(ALGORITHM_SHORT[0])==fractal::ALGORITHMS,"one short name per algorithm");
 
 std::shared_ptr<window::Font> panelFont(Typeface face) {
@@ -216,7 +216,9 @@ struct ValueReadout : app::ParamWidget {
     uint32_t seedNow(F* m) {uint32_t p=m->pendingSeeds[corner].load();return p?p:m->exactSeeds[corner].load();}
     bool nudgeSeed(F* m,long long steps) {
         const long long before=seedNow(m);
-        const long long next=std::max(1LL,std::min(static_cast<long long>(F::MAX_EXACT_SEED),before+steps));
+        // Dragging stays within 7 digits; a longer seed from an old patch can only be dragged down.
+        const long long top=std::max<long long>(F::MAX_NEW_SEED,before);
+        const long long next=std::max(1LL,std::min(top,before+steps));
         if(next==before)return false;
         m->pendingSeeds[corner].store(static_cast<uint32_t>(next));return true;
     }

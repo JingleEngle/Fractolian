@@ -55,7 +55,9 @@ struct FractalXY : Module {
     };
     enum Outputs { AUDIO_OUTPUT,NUM_OUTPUTS };
     enum Lights { NEW_A_LIGHT,NEW_B_LIGHT,NEW_C_LIGHT,NEW_D_LIGHT,STORE_LIGHT,RECALL_LIGHT,BUSY_LIGHT,ERROR_LIGHT,NUM_LIGHTS };
-    enum : uint32_t { MAX_EXACT_SEED = 2147483647u };
+    // Seeds up to MAX_EXACT_SEED still load from older patches and play as before.
+    // New seeds (button, trigger, typing, dragging) stay within 7 digits (Jingle, 2.5.8).
+    enum : uint32_t { MAX_EXACT_SEED = 2147483647u, MAX_NEW_SEED = 9999999u };
 
     // Only these parameters are stored in a tone; trigger buttons and the
     // currently selected memory slot must never be replayed by a recall.
@@ -360,8 +362,8 @@ struct FractalXY : Module {
         bool all=triggered(4,NEW_ALL_INPUT,NEW_ALL);
         for(int i=0;i<4;++i)if(triggered(i,NEW_A_INPUT+i,NEW_A+i)||all||(mask&(1u<<i))) {
             uint32_t before=exactSeeds[i].load(std::memory_order_relaxed);
-            uint32_t seed=1+randomizer.next()%MAX_EXACT_SEED;
-            if(seed==before)seed=seed%MAX_EXACT_SEED+1;
+            uint32_t seed=1+randomizer.next()%MAX_NEW_SEED;
+            if(seed==before)seed=seed%MAX_NEW_SEED+1;
             setSeed(i,seed);flash[i]=.12;
         }
         bool store=triggered(5,STORE_INPUT,STORE_PARAM),recall=triggered(6,RECALL_INPUT,RECALL_PARAM);
@@ -656,6 +658,6 @@ inline void SeedQuantity::setDisplayValueString(std::string value) {
     if(!m||i<0||i>=4)return;
     char* end=nullptr;errno=0;unsigned long long n=std::strtoull(value.c_str(),&end,10);
     while(end&&*end==' ')++end;
-    if(errno==0&&end!=value.c_str()&&end&&!*end&&n>=1&&n<=FractalXY::MAX_EXACT_SEED)
+    if(errno==0&&end!=value.c_str()&&end&&!*end&&n>=1&&n<=FractalXY::MAX_NEW_SEED)
         m->pendingSeeds[i].store(static_cast<uint32_t>(n),std::memory_order_relaxed);
 }
