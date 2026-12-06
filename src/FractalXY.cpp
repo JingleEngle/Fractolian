@@ -21,7 +21,7 @@ const int attenuators[]={F::X_ATT,F::Y_ATT,F::ZOOM_ATT,F::POSITION_ATT,F::ROUGH_
     F::TUNE_ATT,F::OCTAVE_ATT,F::GLIDE_ATT,F::LEVEL_ATT,F::POSITION_SLEW_ATT,F::ZOOM_SLEW_ATT};
 const int inputs[]={F::X_INPUT,F::Y_INPUT,F::ZOOM_INPUT,F::POSITION_INPUT,F::ROUGH_INPUT,F::SMOOTH_INPUT,
     F::PITCH_INPUT,F::OCTAVE_INPUT,F::GLIDE_INPUT,F::LEVEL_INPUT,F::POSITION_SLEW_INPUT,F::ZOOM_SLEW_INPUT};
-const char* labels[]={"MORPH X","MORPH Y","ZOOM","POSITION","ROUGH","SMOOTH",
+const char* labels[]={"MORPH X","MORPH Y","ZOOM","POS.","ROUGH","SMOOTH",
     "TUNE","OCTAVE","GLIDE","LEVEL","POS SLEW","ZOOM SLEW"};
 
 enum class Typeface { Label, Number };
@@ -46,6 +46,7 @@ constexpr float LABEL_SCALE=.86f;
 constexpr float TEXT_BOOST=1.2f,MIN_TEXT_PX=9.f;
 // Every number box (control readouts and seeds) uses this one size; nothing in them shrinks (2.5.9).
 constexpr float NUMBER_PX=10.5f;
+constexpr float TITLE_SIZE=9.5f;  // em px 9.8 after LABEL_SCALE and TEXT_BOOST
 float textSize(float size,Typeface face) {
     return std::max(size*(face==Typeface::Label?LABEL_SCALE:1.f)*TEXT_BOOST,MIN_TEXT_PX);
 }
@@ -665,7 +666,8 @@ struct Face : widget::FramebufferWidget {
         for(int i=0;i<12;++i) {
             if(!hasCell(i))continue;
             const float x=cellX(i),dx=modDx(i);
-            fitText(vg,x,titleY(i),labels[i],11.3f,cellWidth(i)-1,i<2?controlColor(i):ink(),NVG_ALIGN_CENTER,L,true);
+            // All control titles share one size, the largest at which SMOOTH fits its cell (2.6.3).
+            fitText(vg,x,titleY(i),labels[i],TITLE_SIZE,cellWidth(i)-1,i<2?controlColor(i):ink(),NVG_ALIGN_CENTER,L,true);
             // Only the jack is labelled; the attenuverter's value is in its tooltip (2.5.7: the numbers collided).
             fitText(vg,x+dx,legendY(i),i==6?"V/OCT":"CV",9.5f,12.f,ink(),NVG_ALIGN_CENTER,L,true);
             // SLEW sits under the small knob, in the gap between this cell's big knob and the next one's.

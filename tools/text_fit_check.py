@@ -28,8 +28,8 @@ def check(text, size, room_mm, label=True):
     return px, width
 
 
-ITEMS = [(t, 11.3, CW - 1) for t in ('ZOOM', 'POSITION', 'ROUGH', 'SMOOTH', 'TUNE', 'OCTAVE', 'GLIDE', 'LEVEL')]
-ITEMS += [(t, 11.3, HALF - 1) for t in ('MORPH X', 'MORPH Y')]
+ITEMS = [(t, 9.5, CW - 1) for t in ('ZOOM', 'POS.', 'ROUGH', 'SMOOTH', 'TUNE', 'OCTAVE', 'GLIDE', 'LEVEL')]
+ITEMS += [(t, 9.5, HALF - 1) for t in ('MORPH X', 'MORPH Y')]
 ITEMS += [('CV', 9.5, 12), ('V/OCT', 9.5, 12), ('SLEW', 7.4, 10)]
 ITEMS += [('Center', 9.8, 13.6 - 1.6), ('Auto lvl', 9.1, STRIP - 13.6 - 8.6 - 5), ('A/B', 9.8, 8.6 - 1.6)]
 ITEMS += [('STORE', 9.8, 14.5 - 1.6), ('RECALL', 9.8, 16 - 1.6)]
