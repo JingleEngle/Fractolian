@@ -26,7 +26,7 @@ const char* labels[]={"MORPH X","MORPH Y","ZOOM","POSITION","ROUGH","SMOOTH",
 
 enum class Typeface { Label, Number };
 // Algorithm names short enough to read at full size in the seed rows (2.5.7).
-const char* const ALGORITHM_SHORT[]={"Mid","fBm","Ridged","Harm","Tent","Takagi","Fibo","Brown","Julia","Mandel"};
+const char* const ALGORITHM_SHORT[]={"Mid.","fBm","Ridged","Harm.","Tent","Takagi","Fibo.","Brown.","Julia","Mandel."};
 static_assert(sizeof(ALGORITHM_SHORT)/sizeof(ALGORITHM_SHORT[0])==fractal::ALGORITHMS,"one short name per algorithm");
 
 std::shared_ptr<window::Font> panelFont(Typeface face) {
@@ -43,6 +43,8 @@ constexpr float LABEL_SCALE=.86f;
 // none goes under MIN_TEXT_PX. Labels are short enough that fitText should not need to shrink below it;
 // tools/text_fit_check.py checks that.
 constexpr float TEXT_BOOST=1.2f,MIN_TEXT_PX=9.f;
+// Every number box (control readouts and seeds) uses this one size; nothing in them shrinks (2.5.9).
+constexpr float NUMBER_PX=10.5f;
 float textSize(float size,Typeface face) {
     return std::max(size*(face==Typeface::Label?LABEL_SCALE:1.f)*TEXT_BOOST,MIN_TEXT_PX);
 }
@@ -204,8 +206,11 @@ struct ValueReadout : app::ParamWidget {
     }
     void draw(const DrawArgs& a) override {
         auto* vg=a.vg;boxFrame(vg,box.size.x,box.size.y);
-        nvgSave(vg);nvgIntersectScissor(vg,2,1,box.size.x-4,box.size.y-2);
-        fitText(vg,box.size.x/px(2),box.size.y/px(2),cached,corner>=0?11.f:11.8f,(box.size.x-(corner>=0?3.f:7.f))/px(1),corner>=0?ink():color,NVG_ALIGN_CENTER,Typeface::Number);
+        nvgSave(vg);nvgIntersectScissor(vg,1,1,box.size.x-2,box.size.y-2);
+        // One size for every number box. Only a legacy seed longer than 7 digits is shrunk.
+        float size=NUMBER_PX;
+        if(corner>=0 && cached.size()>7)size*=7.f/cached.size();
+        textAtPx(vg,box.size.x/px(2),box.size.y/px(2),cached,size,corner>=0?ink():color,NVG_ALIGN_CENTER,Typeface::Number,false);
         nvgRestore(vg);Widget::draw(a);
     }
     // Seeds: drag up/down or hover and press Up/Down to step through

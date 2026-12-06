@@ -52,7 +52,7 @@ constexpr double SEED_BUTTON_W = 4.6;
 constexpr double SEED_JACK_X = 15.6;
 constexpr double SEED_BOX_X = 19.0;
 constexpr double SEED_BOX_W = 14.0;   // 7 digits at full size
-constexpr double ALGO_BOX_X = SEED_BOX_X + SEED_BOX_W + 1;
+constexpr double ALGO_BOX_X = SEED_BOX_X + SEED_BOX_W + .4;  // room for "Mandel."
 constexpr double ALGO_BOX_W = SPLIT - 1.2 - ALGO_BOX_X;
 constexpr double PAD_W = SPLIT - 3.2;
 constexpr double SCOPE_X = SPLIT + 1.4;
@@ -72,18 +72,34 @@ inline std::string fixed(double value, int places) {
     return out.str();
 }
 // Zoom, frequency, time, and level are supplied in physical units.
+// Panel readouts are drawn at one fixed size (Jingle, 2.5.9: sizes must match, nothing shrinks to fit),
+// so every string here is at most READOUT_CHARS characters; tooltips keep the full precision.
+constexpr int READOUT_CHARS = 7;
+inline std::string hertz(double hz) {
+    if (hz < 100) return fixed(hz, 2) + "Hz";
+    if (hz < 1000) return fixed(hz, 1) + "Hz";
+    if (hz < 10000) return fixed(hz / 1000, 2) + "kHz";
+    if (hz < 100000) return fixed(hz / 1000, 1) + "kHz";
+    return fixed(hz / 1000, 0) + "kHz";
+}
+inline std::string millis(double ms) {
+    if (ms < 10) return fixed(ms, 2) + "ms";
+    if (ms < 100) return fixed(ms, 1) + "ms";
+    if (ms < 1000) return fixed(ms, 0) + "ms";
+    return fixed(ms / 1000, 2) + "s";
+}
 inline std::string readout(int control, double value) {
     switch (control) {
         case 0: case 1: case 3: case 4:
             return fixed(safe(value, 0, 1, .5), 5);
         case 2: return fixed(safe(value, 1, 64, 1), 3) + "x";
         case 5: return fixed(safe(value, 0, 1, .25) * 100, 1) + "%";
-        case 6: return fixed(safe(value, .05, 1000000, 220), 2) + " Hz";
+        case 6: return hertz(safe(value, .05, 1000000, 220));
         case 7: return fixed(std::round(safe(value, 0, 8, 4)), 0);
-        case 8: return fixed(safe(value, 0, 5000, 20), 2) + " ms";
-        case 9: return fixed(safe(value, -60, -3, -18), 1) + " dB";
-        case 10: return fixed(safe(value,0,5000),2)+" ms";
-        case 11: return fixed(safe(value, 0, 1000), 1) + " ms";
+        case 8: return millis(safe(value, 0, 5000, 20));
+        case 9: return fixed(safe(value, -60, -3, -18), 1) + "dB";
+        case 10: return millis(safe(value, 0, 5000));
+        case 11: return millis(safe(value, 0, 1000));
         default: return "";
     }
 }
