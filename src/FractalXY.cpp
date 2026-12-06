@@ -49,11 +49,17 @@ constexpr float NUMBER_PX=10.5f;
 float textSize(float size,Typeface face) {
     return std::max(size*(face==Typeface::Label?LABEL_SCALE:1.f)*TEXT_BOOST,MIN_TEXT_PX);
 }
+// Sizes in this file are em sizes (as in CSS, Pillow and the panel mocks). nanovg's font size is the
+// font's ascent-to-descent height instead, which made every label draw about 22% smaller (numbers 11%)
+// than designed until 2.6.2. These factors are (ascent - descent) / unitsPerEm from each font's hhea table.
+float nvgSizeFor(float emSize,Typeface face) {
+    return emSize*(face==Typeface::Label ? (2027.f+584.f)/2048.f : (885.f+242.f)/1000.f);
+}
 // Draws at an exact font size in px. outline: a black edge for labels that sit straight on the fractal background.
 void textAtPx(NVGcontext* vg,float x,float y,const std::string& s,float size,NVGcolor color,int align,Typeface face,bool outline) {
     auto font=panelFont(face);
     if(!font)return;
-    nvgFontFaceId(vg,font->handle);nvgFontSize(vg,size);
+    nvgFontFaceId(vg,font->handle);nvgFontSize(vg,nvgSizeFor(size,face));
     nvgTextAlign(vg,align|NVG_ALIGN_MIDDLE);
     if(outline) {
         const float r=std::max(.7f,size*.09f);
@@ -71,7 +77,7 @@ void fitText(NVGcontext* vg,float x,float y,const std::string& s,float size,floa
     auto font=panelFont(face);
     if(!font)return;
     float e=textSize(size,face);
-    nvgFontFaceId(vg,font->handle);nvgFontSize(vg,e);
+    nvgFontFaceId(vg,font->handle);nvgFontSize(vg,nvgSizeFor(e,face));
     const float width=nvgTextBounds(vg,0,0,s.c_str(),nullptr,nullptr);
     if(width>px(maxWidth))e*=px(maxWidth)/width;
     textAtPx(vg,x,y,s,e,color,align,face,outline);
