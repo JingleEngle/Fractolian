@@ -34,16 +34,23 @@ ITEMS += [('CV', 9.5, 12), ('V/OCT', 9.5, 12), ('SLEW', 7.4, 10)]
 ITEMS += [('Center', 9.8, 13.6 - 1.6), ('Auto lvl', 9.1, STRIP - 13.6 - 8.6 - 5), ('A/B', 9.8, 8.6 - 1.6)]
 ITEMS += [('STORE', 9.8, 14.5 - 1.6), ('RECALL', 9.8, 16 - 1.6)]
 ITEMS += [('JINGLEENGLE', 9.4, 25), ('24 HP', 9.4, 16), ('FRACTOLIAN', 15.5, 30.8), ('16 ch', 9.2, 10), ('OUT', 9.2, 7.5)]
-ALGO_W = SPLIT - 1.2 - (19.0 + 14.0 + 1)
-ITEMS += [(t, 9.4, ALGO_W - 1 / PX) for t in ('Mid', 'fBm', 'Ridged', 'Harm', 'Tent', 'Takagi', 'Fibo', 'Brown', 'Julia', 'Mandel')]
+ALGO_W = SPLIT - 1.2 - (19.0 + 14.0 + .4)
+ITEMS += [(t, 9.4, ALGO_W - 1 / PX) for t in ('Mid.', 'fBm', 'Ridged', 'Harm.', 'Tent', 'Takagi', 'Fibo.', 'Brown.', 'Julia', 'Mandel.')]
 bad = 0
 for text, size, room in ITEMS:
     px, width = check(text, size, room)
     flag = '' if px >= MIN_PX - .05 else '  <-- too small'
     bad += bool(flag)
     print(f'{text:12s} {px:5.1f} px  {width:5.1f} mm of {room:5.1f}{flag}')
-px, width = check('9999999', 11, 14.0 - 3 / PX, label=False)
-flag = '' if px >= MIN_PX - .05 else '  <-- too small'
-bad += bool(flag)
-print(f'{"seed":12s} {px:5.1f} px  {width:5.1f} mm{flag}')
+# Number boxes: one fixed size (NUMBER_PX), no shrinking, so the longest strings must fit as they are.
+NUMBER_PX = 10.5
+def number_ink(text):
+    box = NUMBER.getmask(text).getbbox()
+    return (box[2] - box[0]) / 100 * NUMBER_PX / PX
+for text, room in [('9999999', 14.0 - 2 / PX)] + [(t, CW - 1.6 - 2 / PX) for t in
+        ('0.50000', '64.000x', '100.0%', '261.6Hz', '9.99kHz', '99.9kHz', '1000kHz', '20.0ms', '999ms', '5.00s', '-60.0dB')]:
+    width = number_ink(text)
+    flag = '' if width <= room and len(text) <= 7 else '  <-- does not fit'
+    bad += bool(flag)
+    print(f'{text:12s} {NUMBER_PX:5.1f} px  {width:5.1f} mm of {room:5.1f}{flag}')
 sys.exit(1 if bad else 0)
