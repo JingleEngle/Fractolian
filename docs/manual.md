@@ -2,7 +2,7 @@
 
 *A guided tour of a fractal oscillator, for the curious musician*
 
-Written for Fractolian 2.6.5, a 24 HP oscillator module for VCV Rack 2.
+Written for Fractolian 2.7.0, a 24 HP oscillator module for VCV Rack 2.
 
 ---
 
@@ -354,7 +354,7 @@ Right-click on an empty part of the panel and, below Rack's usual entries, you w
 
 **Preset controls.** A box for naming the selected preset; **Store current tone in selected preset**; **Recall selected preset** (greyed out if that preset is empty); **Select preset…**; **Export all tones…**; and **Import tone file…**. These are the same as the panel controls described above, gathered in one place.
 
-**Patches from older versions.** Two helpers for the change of name described under [Opening patches made before 2.6.5](#opening-patches-made-before-265): **Fix a patch made before 2.6.5…** and **Make a copy for 2.6.4 or earlier…**.
+**Patches from older versions.** Two helpers for the change of name described under [Opening patches made before 2.7.0](#opening-patches-made-before-270): **Fix a patch made before 2.7.0…** and **Make a copy for 2.6.4 or earlier…**.
 
 **Position motion.** **Scan**, **Bend** or **Crossfade**, as described in [How the window moves](#how-the-window-moves-scan-bend-and-crossfade). Bend is the default.
 
@@ -404,16 +404,16 @@ Fractolian does a good deal of arithmetic on every sample, and a patch with many
 
 **I opened an old patch and it sounds different from a new module.** New modules start with lighter engine settings (oversampling Off, 7 fps preview). Saved patches keep whatever settings they were saved with, so an old patch may be on 2x oversampling. Both are correct; check **Engine quality** in the menu.
 
-<a id="opening-patches-made-before-265"></a>**I opened a patch made before 2.6.5 and Fractolian is missing.** Rack warns about a missing module called *JingleEngleFractal/FractalXY*, and where Fractolian sat there is a gap. Do not save over the patch. Here is why it happens, and the cure.
+<a id="opening-patches-made-before-270"></a>**I opened a patch made before 2.7.0 and Fractolian is missing.** Rack warns about a missing module called *JingleEngleFractal/FractalXY* or *Fractolian/FractalXY*, and where Fractolian sat there is a gap. Do not save over the patch. Here is why it happens, and the cure.
 
-Every Rack plugin carries a hidden identity card, a short ID that patches use to find it again. Until version 2.6.5, Fractolian's card still bore its early working name, *JingleEngleFractal*. Version 2.6.5 renamed it *Fractolian* to match everything else, and Rack, a scrupulous but literal-minded clerk, treats a new name as a new plugin. The cure takes a minute:
+Every Rack plugin carries a hidden identity card, a short ID that patches use to find it again. Until version 2.6.4, Fractolian's card still bore its early working name, *JingleEngleFractal*. Version 2.6.5 renamed it *Fractolian*, and version 2.7.0 settled on *JingleEngle*: Fractolian now lives in the JingleEngle plugin, which will one day hold all of JingleEngle's modules under one roof. Rack, a scrupulous but literal-minded clerk, treats each new name as a new plugin. The cure takes a minute:
 
 1. Add any Fractolian to a patch (a new, empty patch will do) and right-click it.
-2. Choose **Patches from older versions > Fix a patch made before 2.6.5…** and pick the old patch.
-3. Fractolian writes a fixed copy beside it, ending in *(Fractolian 2.6.5)*, and tells you where. Your original file is not touched.
+2. Choose **Patches from older versions > Fix a patch made before 2.7.0…** and pick the old patch.
+3. Fractolian writes a fixed copy beside it, ending in *(JingleEngle 2.7.0)*, and tells you where. Your original file is not touched.
 4. Open the copy with **File > Open**. Every Fractolian comes back exactly as it was: seeds, formulas, presets and all.
 
-Your own Rack presets for Fractolian are carried across by themselves the first time 2.6.5 starts. When you install 2.6.5, delete the old *JingleEngleFractal* folder from Rack's plugins folder, as the installation steps say; otherwise Rack loads both and you will see two Fractolians in the browser.
+Your own Rack presets for Fractolian are carried across by themselves the first time 2.7.0 starts. When you install 2.7.0, delete the old *JingleEngleFractal* or *Fractolian* folder from Rack's plugins folder, as the installation steps say; otherwise Rack loads both and you will see two Fractolians in the browser.
 
 Going back to 2.6.4 or earlier, the trick works in reverse: **Make a copy for 2.6.4 or earlier…** writes a copy that the older version can open.
 
@@ -447,7 +447,7 @@ Going back to 2.6.4 or earlier, the trick works in reverse: **Make a copy for 2.
 | *n* ch | | | Number of voices playing |
 | OUT | polyphonic, 1 to 16 channels | | The sound |
 
-**Right-click menu:** preset controls · Position motion (Scan / **Bend** / Crossfade) · Output voices (**Automatic** / 1 to 16) · Engine quality (oversampling 2x / **Off**; moving controls **every sample** / glide) · Waveshape preview (30 / **7** fps) · Randomize also picks a formula (**on**) · Patches from older versions (fix a pre-2.6.5 patch / copy for 2.6.4 or earlier). Defaults in bold.
+**Right-click menu:** preset controls · Position motion (Scan / **Bend** / Crossfade) · Output voices (**Automatic** / 1 to 16) · Engine quality (oversampling 2x / **Off**; moving controls **every sample** / glide) · Waveshape preview (30 / **7** fps) · Randomize also picks a formula (**on**) · Patches from older versions (fix a pre-2.7.0 patch / copy for 2.6.4 or earlier). Defaults in bold.
 
 ---
 

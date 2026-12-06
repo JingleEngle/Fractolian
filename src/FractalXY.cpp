@@ -584,13 +584,17 @@ void importTones(F* m) {
     bool ok=m->queueImport(root);json_decref(root);
     if(!ok)osdialog_message(OSDIALOG_WARNING,OSDIALOG_OK,"This file is not a supported Fractolian tone library, contains invalid data, or another import is pending.");
 }
-// Until 2.6.5 the plugin ID was "JingleEngleFractal". Rack finds a module in a
-// patch by plugin ID, so an older patch shows Fractolian as missing. This makes
-// a fixed copy of a patch file beside the original, which is never changed.
-// toOld=true does the reverse, for opening a new patch in 2.6.4 or earlier.
-const char* const OLD_PLUGIN_ID="JingleEngleFractal";
+// Fractolian's plugin ID was "JingleEngleFractal" until 2.6.4 and "Fractolian"
+// in 2.6.5; from 2.7.0 it is "JingleEngle", the plugin for all of JingleEngle's
+// modules. Rack finds a module in a patch by plugin ID, so an older patch shows
+// Fractolian as missing. This makes a fixed copy of a patch file beside the
+// original, which is never changed. toOld=true does the reverse, for opening a
+// new patch in 2.6.4 or earlier.
+const char* const OLDEST_PLUGIN_ID="JingleEngleFractal";
 void convertPatchFile(bool toOld) {
-    const std::string from=toOld?"Fractolian":OLD_PLUGIN_ID;
+    auto shouldChange=[toOld](const std::string& id) {
+        return toOld?(id=="JingleEngle"||id=="Fractolian"):(id==OLDEST_PLUGIN_ID||id=="Fractolian");
+    };
     std::string dir=settings::lastPatchDirectory;
     if(dir.empty()||!system::isDirectory(dir))dir=asset::user("patches");
     osdialog_filters* filters=osdialog_filters_parse("VCV Rack patch (.vcv):vcv");
@@ -598,9 +602,9 @@ void convertPatchFile(bool toOld) {
     osdialog_filters_free(filters);
     if(!chosen)return;
     const std::string path=chosen;std::free(chosen);
-    const std::string newId=toOld?OLD_PLUGIN_ID:"Fractolian";
+    const std::string newId=toOld?OLDEST_PLUGIN_ID:"JingleEngle";
     const std::string outPath=system::join(system::getDirectory(path),
-        system::getStem(path)+(toOld?" (for Fractolian 2.6.4 or earlier).vcv":" (Fractolian 2.6.5).vcv"));
+        system::getStem(path)+(toOld?" (for Fractolian 2.6.4 or earlier).vcv":" (JingleEngle 2.7.0).vcv"));
     if(system::exists(outPath)) {
         osdialog_message(OSDIALOG_WARNING,OSDIALOG_OK,("A fixed copy already exists:\n"+outPath).c_str());return;
     }
@@ -618,8 +622,9 @@ void convertPatchFile(bool toOld) {
         if(!root)throw Exception("This file could not be read as a VCV Rack patch.");
         json_t* modules=json_object_get(root,"modules");size_t i;json_t* mod;
         json_array_foreach(modules,i,mod) {
-            json_t* plugin=json_object_get(mod,"plugin");
-            if(json_is_string(plugin)&&from==json_string_value(plugin)) {json_object_set_new(mod,"plugin",json_string(newId.c_str()));++changed;}
+            json_t* plugin=json_object_get(mod,"plugin");json_t* model=json_object_get(mod,"model");
+            if(json_is_string(plugin)&&json_is_string(model)&&std::string(json_string_value(model))=="FractalXY"
+               &&shouldChange(json_string_value(plugin))) {json_object_set_new(mod,"plugin",json_string(newId.c_str()));++changed;}
         }
         if(changed) {
             const std::string outJson=plainJson?outPath:system::join(work,"patch.json");
@@ -632,8 +637,8 @@ void convertPatchFile(bool toOld) {
     system::removeRecursively(work);
     if(!problem.empty()) {osdialog_message(OSDIALOG_WARNING,OSDIALOG_OK,problem.c_str());return;}
     if(!changed) {
-        osdialog_message(OSDIALOG_INFO,OSDIALOG_OK,toOld?"This patch has no Fractolian 2.6.5 modules, so nothing needed changing."
-            :"This patch has no Fractolian modules from before 2.6.5, so nothing needed changing.");return;
+        osdialog_message(OSDIALOG_INFO,OSDIALOG_OK,toOld?"This patch has no Fractolian modules from 2.6.5 or later, so nothing needed changing."
+            :"This patch has no Fractolian modules from before 2.7.0, so nothing needed changing.");return;
     }
     osdialog_message(OSDIALOG_INFO,OSDIALOG_OK,(std::to_string(changed)+(changed==1?" Fractolian module":" Fractolian modules")+
         " fixed. Open this copy with File > Open:\n"+outPath+"\n\nYour original file was not changed.").c_str());
@@ -838,7 +843,7 @@ struct FractalXYWidget : ModuleWidget {
         menu->addChild(createMenuItem("Import tone file…","",[m]{importTones(m);}));
         menu->addChild(createSubmenuItem("Patches from older versions","",[](Menu* sub){
             sub->addChild(createMenuLabel("Fixed copies are saved beside the original."));
-            sub->addChild(createMenuItem("Fix a patch made before 2.6.5…","",[]{convertPatchFile(false);}));
+            sub->addChild(createMenuItem("Fix a patch made before 2.7.0…","",[]{convertPatchFile(false);}));
             sub->addChild(createMenuItem("Make a copy for 2.6.4 or earlier…","",[]{convertPatchFile(true);}));
         }));
         menu->addChild(new MenuSeparator);
