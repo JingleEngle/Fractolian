@@ -21,10 +21,13 @@ const int attenuators[]={F::X_ATT,F::Y_ATT,F::ZOOM_ATT,F::POSITION_ATT,F::ROUGH_
     F::TUNE_ATT,F::OCTAVE_ATT,F::GLIDE_ATT,F::LEVEL_ATT,F::POSITION_SLEW_ATT,F::ZOOM_SLEW_ATT};
 const int inputs[]={F::X_INPUT,F::Y_INPUT,F::ZOOM_INPUT,F::POSITION_INPUT,F::ROUGH_INPUT,F::SMOOTH_INPUT,
     F::PITCH_INPUT,F::OCTAVE_INPUT,F::GLIDE_INPUT,F::LEVEL_INPUT,F::POSITION_SLEW_INPUT,F::ZOOM_SLEW_INPUT};
-const char* labels[]={"MORPH X","MORPH Y","ZOOM","POSITION","ROUGHNESS","SMOOTHING",
+const char* labels[]={"MORPH X","MORPH Y","ZOOM","POSITION","ROUGH","SMOOTH",
     "TUNE","OCTAVE","GLIDE","LEVEL","POS SLEW","ZOOM SLEW"};
 
 enum class Typeface { Label, Number };
+// Algorithm names short enough to read at full size in the seed rows (2.5.7).
+const char* const ALGORITHM_SHORT[]={"Mid","fBm","Ridg","Harm","Tent","Taka","Fibo","Brwn","Julia","Mand"};
+static_assert(sizeof(ALGORITHM_SHORT)/sizeof(ALGORITHM_SHORT[0])==fractal::ALGORITHMS,"one short name per algorithm");
 
 std::shared_ptr<window::Font> panelFont(Typeface face) {
     if(!APP || !APP->window) return nullptr;
@@ -36,9 +39,10 @@ std::shared_ptr<window::Font> panelFont(Typeface face) {
 
 // Audiowide is wider than the old label font, so label sizes are scaled to keep the old widths.
 constexpr float LABEL_SCALE=.86f;
-// Jingle asked for bigger text with nothing too small (2.5.6): every size grows by TEXT_BOOST and
-// none goes under MIN_TEXT_PX, unless it has to shrink to fit its space.
-constexpr float TEXT_BOOST=1.2f,MIN_TEXT_PX=8.f;
+// Jingle asked for bigger text with nothing too small (2.5.6, 2.5.7): every size grows by TEXT_BOOST and
+// none goes under MIN_TEXT_PX. Labels are short enough that fitText should not need to shrink below it;
+// tools/text_fit_check.py checks that.
+constexpr float TEXT_BOOST=1.2f,MIN_TEXT_PX=9.f;
 float textSize(float size,Typeface face) {
     return std::max(size*(face==Typeface::Label?LABEL_SCALE:1.f)*TEXT_BOOST,MIN_TEXT_PX);
 }
@@ -201,7 +205,7 @@ struct ValueReadout : app::ParamWidget {
     void draw(const DrawArgs& a) override {
         auto* vg=a.vg;boxFrame(vg,box.size.x,box.size.y);
         nvgSave(vg);nvgIntersectScissor(vg,2,1,box.size.x-4,box.size.y-2);
-        fitText(vg,box.size.x/px(2),box.size.y/px(2),cached,corner>=0?11.f:11.8f,(box.size.x-7)/px(1),corner>=0?ink():color,NVG_ALIGN_CENTER,Typeface::Number);
+        fitText(vg,box.size.x/px(2),box.size.y/px(2),cached,corner>=0?11.f:11.8f,(box.size.x-(corner>=0?3.f:7.f))/px(1),corner>=0?ink():color,NVG_ALIGN_CENTER,Typeface::Number);
         nvgRestore(vg);Widget::draw(a);
     }
     // Seeds: drag up/down or hover and press Up/Down to step through
@@ -326,8 +330,10 @@ struct AlgorithmPicker : app::ParamWidget {
     void draw(const DrawArgs& a) override {
         auto* q=getParamQuantity();int choice=q?fractal::panel::algorithmIndex(q->getValue()):fractal::SeedSet().algorithms[corner];
         auto* vg=a.vg;boxFrame(vg,box.size.x,box.size.y);
-        fitText(vg,1,box.size.y/px(2),fractal::algorithmName(choice),9.4f,box.size.x/px(1)-4.2,accent(corner),NVG_ALIGN_LEFT);
-        nvgBeginPath(vg);nvgMoveTo(vg,box.size.x-7,box.size.y*.5f-1);nvgLineTo(vg,box.size.x-3,box.size.y*.5f-1);nvgLineTo(vg,box.size.x-5,box.size.y*.5f+2);nvgClosePath(vg);nvgFillColor(vg,accent(corner));nvgFill(vg);
+        // Short name on the panel; the full name is in the menu and the tooltip.
+        fitText(vg,box.size.x/px(2),box.size.y/px(2),ALGORITHM_SHORT[std::max(0,std::min(fractal::ALGORITHMS-1,choice))],9.4f,box.size.x/px(1)-1,accent(corner));
+        // A small corner mark says it opens a menu.
+        nvgBeginPath(vg);nvgMoveTo(vg,box.size.x-1.5f,box.size.y-5.5f);nvgLineTo(vg,box.size.x-1.5f,box.size.y-1.5f);nvgLineTo(vg,box.size.x-5.5f,box.size.y-1.5f);nvgClosePath(vg);nvgFillColor(vg,accent(corner));nvgFill(vg);
         Widget::draw(a);
     }
     void onButton(const event::Button& e) override {
@@ -629,10 +635,7 @@ struct BankPicker : app::ParamWidget {
 // because the outlines cost 17 text draws per label.
 struct Face : widget::FramebufferWidget {
     F* module=nullptr;int lastChannels=-1;
-    std::array<float,12> lastAtt;std::array<std::string,12> attText;
-    Face(){lastAtt.fill(std::numeric_limits<float>::quiet_NaN());}
     void step() override {
-        for(int i=0;i<12;++i){float value=module?module->params[attenuators[i]].getValue():(i==6?1:0);if(value!=lastAtt[i]){lastAtt[i]=value;attText[i]=string::f("%+.2f",value);setDirty();}}
         const int channels=module?module->liveChannels.load():1;
         if(channels!=lastChannels){lastChannels=channels;setDirty();}
         FramebufferWidget::step();
@@ -642,21 +645,20 @@ struct Face : widget::FramebufferWidget {
         using namespace fractal::panel;
         const auto L=Typeface::Label;
         fitText(vg,WIDTH_MM/2,4.7,"FRACTOLIAN",15.5f,30.8f,nvgRGB(243,232,205),NVG_ALIGN_CENTER,L,true);
-        fitText(vg,11.5,4.6,"JINGLEENGLE",9.4f,20.f,orange(),NVG_ALIGN_LEFT,L,true);
+        fitText(vg,5,4.6,"JINGLEENGLE",9.4f,25.f,orange(),NVG_ALIGN_LEFT,L,true);
         fitText(vg,WIDTH_MM-11.5,4.6,"24 HP",9.4f,16.f,muted(),NVG_ALIGN_RIGHT,L,true);
-        for(int i=0;i<4;++i)textAt(vg,5.6,seedY(i),std::string(1,char('A'+i)),13,accent(i),NVG_ALIGN_CENTER,L,true);
+        for(int i=0;i<4;++i)textAt(vg,5.4,seedY(i),std::string(1,char('A'+i)),13,accent(i),NVG_ALIGN_CENTER,L,true);
         for(int i=0;i<12;++i) {
             if(!hasCell(i))continue;
-            const float x=cellX(i),dx=modDx(i);const bool narrow=dx<6;
-            fitText(vg,x,titleY(i),labels[i],11.3f,cellWidth(i)-3,i<2?controlColor(i):ink(),NVG_ALIGN_CENTER,L,true);
-            const float legendW=std::min(2*dx-1.2f,11.f);
-            fitText(vg,x-dx,legendY(i),attText[i],10.3f,legendW,muted(),NVG_ALIGN_CENTER,Typeface::Number,true);
-            fitText(vg,x+dx,legendY(i),i==6?(narrow?"V/OCT":"1V/OCT"):"CV",9.5f,legendW,ink(),NVG_ALIGN_CENTER,L,true);
-            // SLEW sits under the small knob, nudged left into the gap beside the big knob so it can be larger.
-            if(hasSlew(i))fitText(vg,slewX(i)-.8f,slewLabelY(i)+.3f,"SLEW",7.4f,6.6f,muted(),NVG_ALIGN_CENTER,L,true);
+            const float x=cellX(i),dx=modDx(i);
+            fitText(vg,x,titleY(i),labels[i],11.3f,cellWidth(i)-1,i<2?controlColor(i):ink(),NVG_ALIGN_CENTER,L,true);
+            // Only the jack is labelled; the attenuverter's value is in its tooltip (2.5.7: the numbers collided).
+            fitText(vg,x+dx,legendY(i),i==6?"V/OCT":"CV",9.5f,12.f,ink(),NVG_ALIGN_CENTER,L,true);
+            // SLEW sits under the small knob, in the gap between this cell's big knob and the next one's.
+            if(hasSlew(i))fitText(vg,slewLabelX(i),slewLabelY(i),"SLEW",7.4f,10.f,muted(),NVG_ALIGN_CENTER,L,true);
         }
         fitText(vg,OUT_X-7.5,122,string::f("%d ch",lastChannels<0?1:lastChannels),9.2f,10.f,muted(),NVG_ALIGN_CENTER,L,true);
-        fitText(vg,OUT_X+13.6,122,"OUT",9.2f,7.f,nvgRGB(7,27,37));
+        fitText(vg,OUT_X+13.9,122,"OUT",9.2f,7.5f,nvgRGB(7,27,37));
     }
 };
 struct FacePainter : widget::Widget {
@@ -711,16 +713,16 @@ struct FractalXYWidget : ModuleWidget {
         using namespace fractal::panel;
         auto* pad=new XYPad;pad->module=m;pad->box.pos=mm2px(Vec(2,15.5));pad->box.size=mm2px(Vec(PAD_W,37.6));addChild(pad);
         // Centre, Auto level and A/B share the strip above the pad.
-        const float strip=PAD_W-2,centerW=strip*11/43,levelW=strip*19/43,compareW=strip*13/43;
+        const float strip=PAD_W-2,centerW=13.6f,compareW=8.6f,levelW=strip-centerW-compareW;
         auto* center=new ActionButton;center->label="Center";center->box.pos=mm2px(Vec(2,9.4));center->box.size=mm2px(Vec(centerW,5.3));
         center->action=[m]{if(m){float x=m->params[F::X_PARAM].getValue(),y=m->params[F::Y_PARAM].getValue();m->getParamQuantity(F::X_PARAM)->setValue(.5);m->getParamQuantity(F::Y_PARAM)->setValue(.5);recordParam(m,F::X_PARAM,x,"center fractal X");recordParam(m,F::Y_PARAM,y,"center fractal Y");}};addChild(center);
-        auto* level=createParam<TextSwitch>(mm2px(Vec(3+centerW,9.4)),m,F::AUTO_LEVEL_PARAM);level->box.size=mm2px(Vec(levelW,5.3));level->checkbox=true;level->label="Auto level";addParam(level);
-        auto* compare=createParam<TextSwitch>(mm2px(Vec(4+centerW+levelW,9.4)),m,F::ZOOM_ENABLED_PARAM);compare->box.size=mm2px(Vec(compareW,5.3));compare->compare=true;compare->label="A/B 1x";compare->color=orange();addParam(compare);
+        auto* level=createParam<TextSwitch>(mm2px(Vec(3+centerW,9.4)),m,F::AUTO_LEVEL_PARAM);level->box.size=mm2px(Vec(levelW,5.3));level->checkbox=true;level->label="Auto lvl";addParam(level);
+        auto* compare=createParam<TextSwitch>(mm2px(Vec(4+centerW+levelW,9.4)),m,F::ZOOM_ENABLED_PARAM);compare->box.size=mm2px(Vec(compareW,5.3));compare->compare=true;compare->label="A/B";compare->color=orange();addParam(compare);
         // A, B, C, D: one row each under the pad.
         for(int i=0;i<4;++i) {
             const float y=seedY(i);
-            auto* trigger=createParam<TextSwitch>(mm2px(Vec(8.2,y-2.75)),m,F::NEW_A+i);trigger->box.size=mm2px(Vec(5,5.5));trigger->label="↻";trigger->color=accent(i);trigger->momentary=true;addParam(trigger);
-            addInput(createInputCentered<TriggerJack>(mm2px(Vec(16.9,y)),m,F::NEW_A_INPUT+i));
+            auto* trigger=createParam<TextSwitch>(mm2px(Vec(SEED_BUTTON_X,y-2.75)),m,F::NEW_A+i);trigger->box.size=mm2px(Vec(SEED_BUTTON_W,5.5));trigger->label="↻";trigger->color=accent(i);trigger->momentary=true;addParam(trigger);
+            addInput(createInputCentered<TriggerJack>(mm2px(Vec(SEED_JACK_X,y)),m,F::NEW_A_INPUT+i));
             auto* value=createParam<ValueReadout>(mm2px(Vec(SEED_BOX_X,y-2.75)),m,F::SEED_A+i);value->corner=i;value->box.size=mm2px(Vec(SEED_BOX_W,5.5));addParam(value);
             auto* algorithm=createParam<AlgorithmPicker>(mm2px(Vec(ALGO_BOX_X,y-2.75)),m,F::ALGO_A+i);algorithm->corner=i;algorithm->box.size=mm2px(Vec(ALGO_BOX_W,5.5));addParam(algorithm);
         }

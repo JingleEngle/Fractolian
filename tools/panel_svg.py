@@ -49,9 +49,10 @@ def wing(x, y, s, k=1.0):
     line(f'M{x + s * 1.0:.3f} {y + 2.2:.3f}h{s * 1.6 * k:.3f}', TEAL, .25)
 
 
-def brackets(x0, y0, x1, y1):
+def brackets(x0, y0, x1, y1, top=True):
     for sx, x in ((1, x0), (-1, x1)):
-        line(f'M{x + sx * .8:.3f} {y0 + 2.4:.3f}v-1.6h{sx * 1.6}', TEAL, .26)
+        if top:
+            line(f'M{x + sx * .8:.3f} {y0 + 2.4:.3f}v-1.6h{sx * 1.6}', TEAL, .26)
         line(f'M{x + sx * .8:.3f} {y1 - 2.4:.3f}v1.6h{sx * 1.6}', TEAL, .26)
         raw(f'<circle cx="{x + sx * .8:.3f}" cy="{y0 + .8:.3f}" r="0.22" fill="{PALE}"/>')
         raw(f'<circle cx="{x + sx * .8:.3f}" cy="{y1 - .8:.3f}" r="0.22" fill="{PALE}"/>')
@@ -86,7 +87,7 @@ def cell(x0, w, row, title_mm, slew=False):
     y0 = ROW0 + ROW_H * row
     cx = x0 + w / 2
     ky = y0 + KNOB
-    brackets(x0, y0, x0 + w, y0 + ROW_H)
+    brackets(x0, y0, x0 + w, y0 + ROW_H, top=title_mm < w - 4)  # wide titles need the corners
     gap = w / 2 - title_mm / 2 - 2.6
     if gap > 1.6:
         for s in (-1, 1):
@@ -135,13 +136,13 @@ for i in range(4):
     line(f'M2.1 {y0 + 1.5:.3f}v{SEED_H - 2.6:.3f}', ACCENT[i], .75)
     line(f'M3 {y0 + 2.3:.3f}v{SEED_H - 4.2:.3f}', ACCENT[i], .22)
 
-# Controls. Title widths are rough, only used to place the flank dashes.
+# Controls. Title widths (mm) as drawn in Audiowide, from tools/text_fit_check.py; they place the flank dashes.
 half = (SPLIT - 2) / 2
-cell(2, half, 1, 15)
-cell(2 + half, half, 1, 15)
+cell(2, half, 1, 21.4)
+cell(2 + half, half, 1, 21.4)
 vdiv(2 + half, ROW0 + ROW_H, ROW0 + 2 * ROW_H)
 cw = (W - 2 - SPLIT) / 4
-TITLES = [10, 16, 17, 17, 9.5, 14, 10.5, 10.5]
+TITLES = [13.4, 16.8, 16.6, 16.8, 12.5, 16.8, 13.5, 14.8]
 for i in range(8):
     row, x0 = i // 4, SPLIT + cw * (i % 4)
     cell(x0, cw, row, TITLES[i], slew=i < 2)

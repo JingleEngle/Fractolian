@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""Checks that panel labels fit their space at full size (no text under 9 px).
+
+Usage: python3 tools/text_fit_check.py <ShareTechMono-Regular.ttf>
+(the number font comes from Rack's res/fonts; Audiowide is in res/fonts).
+Needs Pillow. Sizes and spaces mirror textSize()/fitText() calls in
+src/FractalXY.cpp; keep them in step when labels or layout change.
+"""
+import sys
+from PIL import ImageFont
+
+PX = 75 / 25.4                       # Rack px per mm
+BOOST, LABEL_SCALE, MIN_PX = 1.2, .86, 9.0
+W, SPLIT = 121.92, 48.77
+CW, HALF = (W - 2 - SPLIT) / 4, (SPLIT - 2) / 2
+STRIP = SPLIT - 3.2 - 2
+LABEL = ImageFont.truetype('res/fonts/Audiowide-Regular.ttf', 100)
+NUMBER = ImageFont.truetype(sys.argv[1], 100)
+
+
+def check(text, size, room_mm, label=True):
+    font = LABEL if label else NUMBER
+    px = max(size * (LABEL_SCALE if label else 1) * BOOST, MIN_PX)
+    width = font.getlength(text) / 100 * px / PX
+    if width > room_mm:
+        px *= room_mm / width
+        width = room_mm
+    return px, width
+
+
+ITEMS = [(t, 11.3, CW - 1) for t in ('ZOOM', 'POSITION', 'ROUGH', 'SMOOTH', 'TUNE', 'OCTAVE', 'GLIDE', 'LEVEL')]
+ITEMS += [(t, 11.3, HALF - 1) for t in ('MORPH X', 'MORPH Y')]
+ITEMS += [('CV', 9.5, 12), ('V/OCT', 9.5, 12), ('SLEW', 7.4, 10)]
+ITEMS += [('Center', 9.8, 13.6 - 1.6), ('Auto lvl', 9.1, STRIP - 13.6 - 8.6 - 5), ('A/B', 9.8, 8.6 - 1.6)]
+ITEMS += [('STORE', 9.8, 14.5 - 1.6), ('RECALL', 9.8, 16 - 1.6)]
+ITEMS += [('JINGLEENGLE', 9.4, 25), ('24 HP', 9.4, 16), ('FRACTOLIAN', 15.5, 30.8), ('16 ch', 9.2, 10), ('OUT', 9.2, 7.5)]
+ALGO_W = SPLIT - 1.2 - (19.0 + 17.8 + 1)
+ITEMS += [(t, 9.4, ALGO_W - 1 / PX) for t in ('Mid', 'fBm', 'Ridg', 'Harm', 'Tent', 'Taka', 'Fibo', 'Brwn', 'Julia', 'Mand')]
+bad = 0
+for text, size, room in ITEMS:
+    px, width = check(text, size, room)
+    flag = '' if px >= MIN_PX - .05 else '  <-- too small'
+    bad += bool(flag)
+    print(f'{text:12s} {px:5.1f} px  {width:5.1f} mm of {room:5.1f}{flag}')
+px, width = check('4294967295', 11, 17.8 - 3 / PX, label=False)
+flag = '' if px >= MIN_PX - .05 else '  <-- too small'
+bad += bool(flag)
+print(f'{"seed":12s} {px:5.1f} px  {width:5.1f} mm{flag}')
+sys.exit(1 if bad else 0)
