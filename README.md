@@ -4,6 +4,8 @@ VCV Fractal Oscillator by JingleEngle for VCV Rack 2.
 
 Fractolian is a 24 HP oscillator with up to 16 voices. Blend four seeded fractal sources on the XY pad, choose from fourteen formulas (the randomize buttons pick a new seed and a new formula), and save up to 16 tones. Connect a pitch cable to 1V/OCT and patch OUT to hear it.
 
+New to Fractolian? [The Fractolian Companion](docs/manual.md) is the full user guide: every control, what the fourteen formulas are, CV ranges, presets, and tips for keeping CPU low.
+
 ## Downloads
 
 <!-- downloads:start -->
