@@ -119,6 +119,9 @@ struct FractalXY : Module {
     std::atomic<int> liveChannels{1},forcedChannels{0};
     std::atomic<int> uiStore{-1},uiRecall{-1},noticeCode{0};
     std::atomic<unsigned> uiRandomize{0};
+    // The new-seed buttons, their trigger jacks and Rack's Randomize also pick
+    // a different formula (2.6.0). Right-click menu, saved with the patch.
+    std::atomic<int> newSeedPicksFormula{1};
     // Engine quality, chosen from the right-click menu and saved with the
     // patch. The audio thread applies a change at the top of process().
     // New modules start on the lighter settings (Jingle, 2.5.5): oversampling Off, 7 fps preview.
@@ -176,8 +179,8 @@ struct FractalXY : Module {
             q->description="Drag up or down, or hover and press Up/Down, to step (hold Shift for steps of 100). Click to type an exact integer, 1 to 2147483647. Seeds are shared by all voices.";
             configSwitch(ALGO_A+i,0,fractal::ALGORITHMS-1,requested.family.algorithms[i],std::string("Algorithm ")+char('A'+i),
                 std::vector<std::string>(fractal::ALGORITHM_NAMES.begin(),fractal::ALGORITHM_NAMES.end()));
-            configButton(NEW_A+i,std::string("New seed ")+char('A'+i));
-            configInput(NEW_A_INPUT+i,std::string("Regenerate seed ")+char('A'+i)+" (mono rising edge)");
+            configButton(NEW_A+i,std::string("Randomize ")+char('A'+i));
+            configInput(NEW_A_INPUT+i,std::string("Randomize ")+char('A'+i)+" (mono rising edge)");
         }
         configButton(NEW_ALL,"Legacy: regenerate all four seeds");
         configButton(STORE_PARAM,"Store complete tone in selected slot");
@@ -365,6 +368,12 @@ struct FractalXY : Module {
             uint32_t seed=1+randomizer.next()%MAX_NEW_SEED;
             if(seed==before)seed=seed%MAX_NEW_SEED+1;
             setSeed(i,seed);flash[i]=.12;
+            if(newSeedPicksFormula.load(std::memory_order_relaxed)) {
+                const int now=static_cast<int>(std::llround(fractal::safe(params[ALGO_A+i].getValue(),0,fractal::ALGORITHMS-1)));
+                int next=static_cast<int>(randomizer.next()%(fractal::ALGORITHMS-1));
+                if(next>=now)++next;
+                params[ALGO_A+i].setValue(next);
+            }
         }
         bool store=triggered(5,STORE_INPUT,STORE_PARAM),recall=triggered(6,RECALL_INPUT,RECALL_PARAM);
         int si=uiStore.load(std::memory_order_relaxed),ri=uiRecall.load(std::memory_order_relaxed);
@@ -555,6 +564,7 @@ struct FractalXY : Module {
         json_object_set_new(root,"current",toneToJson(pending&&incoming.hasCurrent?incoming.current:currentTone()));
         json_object_set_new(root,"channels",json_integer(pending?incoming.channels:forcedChannels.load()));
         json_object_set_new(root,"engine",engineToJson());
+        json_object_set_new(root,"newSeedPicksFormula",json_boolean(newSeedPicksFormula.load()));
         json_object_set_new(root,"display",displayToJson());
         std::lock_guard<std::mutex> nameLock(namesMutex);
         for(int i=0;i<16;++i) {
@@ -642,6 +652,8 @@ struct FractalXY : Module {
     }
     void dataFromJson(json_t* root) override {
         engineFromJson(json_object_get(root,"engine"));
+        auto* picks=json_object_get(root,"newSeedPicksFormula");
+        if(json_is_boolean(picks))newSeedPicksFormula.store(json_is_true(picks)?1:0);
         displayFromJson(json_object_get(root,"display"));
         queueImport(root);
     }

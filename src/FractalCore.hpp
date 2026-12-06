@@ -18,8 +18,10 @@ constexpr int ROWS = 65;
 constexpr int BANDS = 10;
 // Rack parameters are floats. Every seed in this range is represented EXACTLY.
 constexpr uint32_t MAX_SEED = 16777215;
-constexpr std::array<const char*, 10> ALGORITHM_NAMES{{
-    "Midpoint", "Smooth fBm", "Ridged fBm", "Harmonic", "Tent", "Takagi", "Fibonacci", "Brownian", "Julia", "Mandelbrot"
+// Append new algorithms at the end: saved patches store these indices.
+constexpr std::array<const char*, 14> ALGORITHM_NAMES{{
+    "Midpoint", "Smooth fBm", "Ridged fBm", "Harmonic", "Tent", "Takagi", "Fibonacci", "Brownian", "Julia", "Mandelbrot",
+    "Weierstrass", "Koch snowflake", "Burning Ship", "Cantor staircase"
 }};
 constexpr int ALGORITHMS = static_cast<int>(ALGORITHM_NAMES.size());
 inline const std::array<int, BANDS>& caps() {
@@ -91,6 +93,89 @@ inline void midpointDivide(std::vector<double>& data,int a,int b,double amp,doub
     midpointDivide(data,a,m,amp*rough,rough,rng);
     midpointDivide(data,m,b,amp*rough,rough,rng);
 }
+// Algorithms added in 2.6.0 (indices 10..13). Each starts from the same
+// fundamental as the others, so roughness 0 is a sine.
+inline void extraWave(std::vector<double>& data,double rough,int algorithm,Random& rng) {
+    const int size=static_cast<int>(data.size())-1;
+    if(algorithm==10){
+        // Weierstrass: powers of three (odd harmonics only), random phases.
+        double amp=rough*.7;
+        for(int harmonic=3;harmonic<=size/2&&amp>0;harmonic*=3){
+            const double shift=rng.unit();
+            for(int i=0;i<size;++i)data[i]+=amp*std::cos(TAU*(shift+double(i)*harmonic/size));
+            amp*=.75*rough;
+        }
+    } else if(algorithm==11){
+        // Koch snowflake: the horizontal position of a point walking once round
+        // a snowflake outline. Each bump points out or in, sized by the seed.
+        const double turn=TAU*rng.unit();
+        std::vector<double> x,y;
+        for(int k=0;k<3;++k){x.push_back(std::cos(turn+TAU*k/3));y.push_back(std::sin(turn+TAU*k/3));}
+        for(int level=0;level<5;++level){
+            std::vector<double> nx,ny;const size_t n=x.size();
+            nx.reserve(n*4);ny.reserve(n*4);
+            for(size_t k=0;k<n;++k){
+                const double ax=x[k],ay=y[k],dx=x[(k+1)%n]-ax,dy=y[(k+1)%n]-ay;
+                const double height=rough*.42*(.5+.5*rng.unit())*(rng.unit()<.8?1:-1);
+                nx.push_back(ax);ny.push_back(ay);
+                nx.push_back(ax+dx/3);ny.push_back(ay+dy/3);
+                nx.push_back(ax+dx/2-dy*height);ny.push_back(ay+dy/2+dx*height);
+                nx.push_back(ax+dx*2/3);ny.push_back(ay+dy*2/3);
+            }
+            x.swap(nx);y.swap(ny);
+        }
+        const size_t n=x.size();
+        for(int i=0;i<size;++i){
+            const double t=double(i)*n/size;const size_t k=static_cast<size_t>(t);const double f=t-k;
+            data[i]=-.5*(x[k%n]+(x[(k+1)%n]-x[k%n])*f);
+        }
+    } else if(algorithm==12){
+        // Burning Ship: escape time round a circle over the ship. The seed
+        // tries six circles and keeps the busiest, so no seed comes out flat.
+        std::vector<double> energy(size),best;
+        double bestSpread=-1;
+        for(int attempt=0;attempt<6;++attempt){
+            const double phase=rng.unit(),radius=.2+.4*rng.unit();
+            const double cx=-1.8+2.4*rng.unit(),cy=-1.2+1.6*rng.unit();
+            double sum=0,square=0;
+            for(int i=0;i<size;++i){
+                const double angle=TAU*(double(i)/size+phase);
+                const double cr=cx+radius*std::cos(angle),ci=cy+radius*std::sin(angle);
+                double zx=0,zy=0,e=0;
+                for(int n=0;n<12;++n){
+                    const double ax=std::abs(zx),ay=std::abs(zy);
+                    zx=ax*ax-ay*ay+cr;zy=2*ax*ay+ci;
+                    const double rr=zx*zx+zy*zy;
+                    if(rr>=16){e+=12-n;break;}
+                    e+=std::min(1.,rr*.25);
+                }
+                energy[i]=e/12;sum+=energy[i];square+=energy[i]*energy[i];
+            }
+            const double spread=square/size-(sum/size)*(sum/size);
+            if(spread>bestSpread){bestSpread=spread;best=energy;}
+        }
+        for(int i=0;i<size;++i)data[i]+=1.2*rough*(best[i]-.5);
+    } else {
+        // Cantor staircase (devil's staircase) minus its slope: flat steps
+        // joined by sudden climbs. The seed tilts the weight of each level.
+        std::array<double,8> w;
+        for(auto& v:w)v=.3+.4*rng.unit();
+        const double phase=rng.unit();
+        for(int i=0;i<size;++i){
+            double t=double(i)/size+phase;t-=std::floor(t);
+            const double start=t;
+            double value=0,scale=1;
+            for(int level=0;level<8;++level){
+                t*=3;const int digit=std::min(2,static_cast<int>(t));t-=digit;
+                if(digit==0)scale*=w[level];
+                else if(digit==1){value+=scale*w[level];scale=0;break;}
+                else {value+=scale*w[level];scale*=1-w[level];}
+            }
+            value+=scale*t;
+            data[i]+=2.4*rough*(value-start);
+        }
+    }
+}
 // All algorithms are finite-resolution periodic fractal constructions.
 // Algorithm 0 is a direct port of the original HTML's seeded midpoint method.
 inline std::vector<double> rawWave(double rough,uint32_t seed,int algorithm = 0,int size = SIZE) {
@@ -145,6 +230,8 @@ inline std::vector<double> rawWave(double rough,uint32_t seed,int algorithm = 0,
             for(int i=1;i<=size;++i)walk[i]=walk[i-1]+(2*rng.unit()-1);
             const double drift=walk[size]/size,amount=rough*std::sqrt(12./size);
             for(int i=0;i<size;++i)data[i]+=amount*(walk[i]-i*drift);
+        } else if(algorithm>=10){
+            extraWave(data,rough,algorithm,rng);
         } else {
             const double constants[][2]={{-.8,.156},{-.72,.25},{-.13,.75},{.285,.01}};
             const int k=int(rng.unit()*4);const bool julia=algorithm==8;

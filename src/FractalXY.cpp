@@ -26,7 +26,8 @@ const char* labels[]={"MORPH X","MORPH Y","ZOOM","POSITION","ROUGH","SMOOTH",
 
 enum class Typeface { Label, Number };
 // Algorithm names short enough to read at full size in the seed rows (2.5.7).
-const char* const ALGORITHM_SHORT[]={"Mid.","fBm","Ridged","Harm.","Tent","Takagi","Fibo.","Brown.","Julia","Mandel."};
+const char* const ALGORITHM_SHORT[]={"Mid.","fBm","Ridged","Harm.","Tent","Takagi","Fibo.","Brown.","Julia","Mandel.",
+    "Weier.","Koch","Ship","Cantor"};
 static_assert(sizeof(ALGORITHM_SHORT)/sizeof(ALGORITHM_SHORT[0])==fractal::ALGORITHMS,"one short name per algorithm");
 
 std::shared_ptr<window::Font> panelFont(Typeface face) {
@@ -792,6 +793,8 @@ struct FractalXYWidget : ModuleWidget {
         }));
         addEngineOptions(menu,m);
         addDisplayOptions(menu,m);
+        menu->addChild(createBoolMenuItem("Randomize also picks a formula","",
+            [m]{return m->newSeedPicksFormula.load()!=0;},[m](bool on){m->newSeedPicksFormula.store(on?1:0);}));
         menu->addChild(createMenuLabel("Output scope follows channel 1, including CV and filters."));
         menu->addChild(createMenuLabel("Click a readout for exact entry; Shift-drag for fine control."));
         menu->addChild(createMenuLabel("Seeds: drag or hover and press Up/Down to step; Shift steps by 100."));

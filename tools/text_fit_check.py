@@ -35,7 +35,7 @@ ITEMS += [('Center', 9.8, 13.6 - 1.6), ('Auto lvl', 9.1, STRIP - 13.6 - 8.6 - 5)
 ITEMS += [('STORE', 9.8, 14.5 - 1.6), ('RECALL', 9.8, 16 - 1.6)]
 ITEMS += [('JINGLEENGLE', 9.4, 25), ('24 HP', 9.4, 16), ('FRACTOLIAN', 15.5, 30.8), ('16 ch', 9.2, 10), ('OUT', 9.2, 7.5)]
 ALGO_W = SPLIT - 1.2 - (19.0 + 14.0 + .4)
-ITEMS += [(t, 9.4, ALGO_W - 1 / PX) for t in ('Mid.', 'fBm', 'Ridged', 'Harm.', 'Tent', 'Takagi', 'Fibo.', 'Brown.', 'Julia', 'Mandel.')]
+ITEMS += [(t, 9.4, ALGO_W - 1 / PX) for t in ('Mid.', 'fBm', 'Ridged', 'Harm.', 'Tent', 'Takagi', 'Fibo.', 'Brown.', 'Julia', 'Mandel.', 'Weier.', 'Koch', 'Ship', 'Cantor')]
 bad = 0
 for text, size, room in ITEMS:
     px, width = check(text, size, room)
