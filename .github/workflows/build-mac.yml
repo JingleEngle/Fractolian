@@ -56,7 +56,8 @@ jobs:
           nm -gjU "$plugin" | grep -x '_init'
           cmp plugin.json "$RUNNER_TEMP/check/$slug/plugin.json"
           cmp res/FractalXY.svg "$RUNNER_TEMP/check/$slug/res/FractalXY.svg"
-          mv "$package" "dist/Fractolian-$version-mac-$ARCH.vcvplugin"
+          target="dist/Fractolian-$version-mac-$ARCH.vcvplugin"
+          [ "$package" = "$target" ] || mv "$package" "$target"
       - uses: actions/upload-artifact@v4
         with:
           name: Fractolian-mac-${{ matrix.arch }}

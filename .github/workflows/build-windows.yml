@@ -39,7 +39,8 @@ jobs:
           test -s ".check/$slug/plugin.dll"
           cmp plugin.json ".check/$slug/plugin.json"
           cmp res/FractalXY.svg ".check/$slug/res/FractalXY.svg"
-          mv "$package" "dist/Fractolian-$version-win-x64.vcvplugin"
+          target="dist/Fractolian-$version-win-x64.vcvplugin"
+          [ "$package" = "$target" ] || mv "$package" "$target"
       - uses: actions/upload-artifact@v4
         with:
           name: Fractolian-Windows-x64
