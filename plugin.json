@@ -5,7 +5,7 @@
   "license": "GPL-3.0-or-later",
   "sourceUrl": "https://github.com/JingleEngle/Fractolian",
   "brand": "JingleEngle",
-  "author": "John Winter Engle",
+  "author": "JingleEngle",
   "modules": [
     {
       "slug": "FractalXY",
