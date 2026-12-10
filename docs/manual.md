@@ -2,7 +2,7 @@
 
 *A guided tour of a fractal oscillator, for the curious musician*
 
-Written for Fractolian 2.7.1, a 24 HP oscillator module for VCV Rack 2.
+Written for Fractolian 2.7.0, a 24 HP oscillator module for VCV Rack 2.
 
 ---
 
